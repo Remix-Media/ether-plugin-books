@@ -1,27 +1,28 @@
-# Books and audiobooks (`ether.books`)
+# Livres et livres audio pour Remix
 
-Ether content plugin providing dedicated **Books** (`media: "book"`) and **Audiobooks** (`media: "audiobook"`) libraries.
+Français | [English](README.en.md)
 
-## Features
+Fork du [plugin Ether Books](https://github.com/braedonsaunders/ether-plugin-books), avec catalogue français et bibliothèques séparées pour les livres et les livres audio.
 
-- **Curated Home shelves**: Popular this week, New and notable, Award winners, Series to start, genre shelves, Free classics, Quick listens (<6h), Epic listens (20h+), and Top rated.
-- **Rich browse tabs**: Home, Browse, Authors, Narrators (Audiobooks), Series (ordered by book index), Genres, Awards (Books), By length (Audiobooks), Free classics, History, and To read / To listen.
-- **Zero-config public catalogs + optional Hardcover enrichment**:
-  - Open Library for trending books, curated subjects, author portraits, and live search.
-  - Audible public catalog API (metadata only) for audiobook editions, narrators, runtimes, unabridged flags, series order, and square artwork.
-  - Standard Ebooks for carefully typeset, direct-download public-domain EPUBs.
-  - LibriVox for free public-domain audiobooks with multi-part chapter MP3 playback (`hints.parts`).
-  - Optional Hardcover API token (`hardcover_token`) for community ratings, trending reads, awards, and series catalogs.
-- **Strict release matching**:
-  - Prefers direct public-domain files when available.
-  - Searches configured Ether indexers (`7000,7020` for books, `3030` for audiobooks), checks debrid cache, inspects `release_files` to select exact `.epub` / `.cbz` / `.pdf` or `.m4b` / ordered `.mp3` files with explicit `file` / `fileIndex` / `fileHint`, and rejects abridged releases when unabridged editions are requested.
-  - Supports `/ether/job/prepare` slow resolution when deep file inspection exceeds the 5-second `/resolve` deadline.
-- **Incremental sync (`/changes`) & live facet expansion (`/expand`)**:
-  - Keeps searched, expanded, and read/listened titles alive across syncs and hydrates full author, narrator, series, and genre catalogs on demand.
+## Catalogue français
 
-## Releasing
+Choisir **Français** dans les réglages du catalogue. Les livres audio utilisent Audible France pour les métadonnées et les enregistrements français de LibriVox. Les éditions d'une autre langue ou de langue inconnue sont exclues, y compris du catalogue existant lors de sa prochaine synchronisation. Le réglage anglais reste inchangé pour les installations existantes.
 
-1. Bump `version` in `manifest.json`. Set `MIN_ETHER` to the oldest Ether release the new version needs. Optionally add a `## <version>` section to `CHANGELOG.md`.
-2. Commit, then tag it: `git tag v<version> && git push origin v<version>`.
-3. CI checks, tests and packs the plugin, and attaches `<id>-<version>.etherpkg` to a GitHub release.
-4. The [ether-plugins](https://github.com/braedonsaunders/ether-plugins) marketplace picks up the release within the hour and opens a PR adding the version. Merge it, and Ether offers the update to every server that has the plugin installed.
+Les recherches de releases passent par les indexeurs configurés dans Ether, en catégorie `3030`. Pour une édition française, le nom de la release doit confirmer FR, FRENCH, VFF ou VFQ ; un ASIN identique ne suffit pas. Le nom reste une indication, pas une vérification du contenu audio. Les versions abrégées sont refusées lorsque l'édition demandée est intégrale.
+
+Open Library sélectionne une édition imprimée explicitement française lorsqu'elle est renvoyée. Les fournisseurs sans édition française confirmée ne contribuent pas au catalogue dans ce mode. Les sources libres, les comptes debrid et les indexeurs restent ceux configurés par l'utilisateur. Audible fournit uniquement les métadonnées.
+
+## Installation et clients
+
+Ce fork est distinct du paquet officiel du Marketplace. Utiliser un paquet construit depuis ce dépôt ; ne pas installer deux instances portant le même identifiant `ether.books`. Jellyfin/Emby disposent d'une bibliothèque de type `audiobooks`. L'adaptation Plex et les connecteurs d'acquisition font l'objet de chantiers séparés.
+
+## Validation
+
+```sh
+node --experimental-strip-types --test tests/plugin.test.ts
+ether plugin check .
+ether plugin test .
+ether plugin pack -o ether.books.etherpkg .
+```
+
+Les tests couvrent les langues inconnues, le changement de région Audible sans réutilisation du cache américain, les releases FR et les contradictions de langue, les versions abrégées et les traductions. Voir le [guide anglais](README.en.md) pour les fonctions héritées et la publication des paquets.

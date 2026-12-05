@@ -2,7 +2,7 @@
 // Handles title boundary checks, author/narrator matching, ISBN/ASIN exact hits,
 // hard abridged rejection, duration-vs-size sanity checks, and exact file/part selection.
 
-import { extractSurname, foldDiacritics, normalizeText, tokenize } from "./text.ts";
+import { extractSurname, foldDiacritics, normalizeText, tokenize, normalizeLanguage } from "./text.ts";
 import type { ItemHints, KindItem, PluginSettings, ReleaseFile, SourceCandidate } from "./types.ts";
 
 export interface MatchEvaluation {
@@ -172,7 +172,7 @@ function findForeignLanguageTag(
 export function isAbridgedReleaseName(name: string): boolean {
   if (!name) return false;
   if (UNABRIDGED_RE.test(name)) return false;
-  return ABRIDGED_RE.test(name);
+  return ABRIDGED_RE.test(name) || /\b(?:abregee?|version\s+courte)\b/i.test(foldDiacritics(name));
 }
 
 export function extractTargetMeta(item: KindItem): {
@@ -438,6 +438,16 @@ export function scoreCandidate(
   // 3b. Reject foreign-language editions for English items (diacritics folded; ignores
   // author/narrator names such as "Tana French" and words in the target title/series).
   const itemLanguage = String(item.hints?.language || item.fields?.language || "").toLowerCase();
+  if (normalizeLanguage(itemLanguage) === "French") {
+    let releaseContext = foldDiacritics(releaseTitle);
+    for (const person of [...target.authors, ...target.narrators]) {
+      const pattern = tokenize(person, false).map(escapeRegex).join("[\\s.,_-]+");
+      if (pattern) releaseContext = releaseContext.replace(new RegExp(`\\b${pattern}\\b`, "gi"), " ");
+    }
+    const frenchTag = /(?:^|[\W_])(?:fr|fre|fra|french|francais|vff|vfq)(?:$|[\W_])/i.test(releaseContext);
+    const otherTag = /(?:^|[\W_])(?:eng|english|german|deutsch|spanish|espanol|italian|italiano)(?:$|[\W_])/i.test(releaseContext);
+    if (!frenchTag || otherTag) return { score: 0.05, rejected: true, reasons: [...reasons, "French audio not confirmed"] };
+  }
   if (!idMatch && (itemLanguage === "" || itemLanguage.startsWith("en"))) {
     const foreign = findForeignLanguageTag(
       releaseTitle,

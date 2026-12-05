@@ -9,6 +9,7 @@ import {
   encodeQuery,
   extractYear,
   normalizeLanguage,
+  acceptsLanguage,
   safeHttpsUrl,
   stableExternalId,
 } from "../text.ts";
@@ -282,6 +283,7 @@ function queryLibriVox(
     format: "json",
     extended: 1,
     ...params,
+    ...(settings.language === "fr" ? { language: "French" } : {}),
   });
   const data = fetchJson<LibriVoxResponse>(`${LIBRIVOX_API}?${qs}`, {
     provider: "librivox",
@@ -300,9 +302,7 @@ function queryLibriVox(
   const out: NormalizedEntry[] = [];
   for (const book of data.books) {
     if (
-      settings.language === "en" &&
-      book.language &&
-      book.language.toLowerCase() !== "english"
+      !acceptsLanguage(book.language, settings.language)
     ) {
       continue;
     }

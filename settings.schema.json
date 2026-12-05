@@ -54,6 +54,7 @@
           "default": "en",
           "options": [
             { "value": "en", "label": "$t:settings.language.en" },
+            { "value": "fr", "label": "$t:settings.language.fr" },
             { "value": "any", "label": "$t:settings.language.any" }
           ]
         },

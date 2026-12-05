@@ -80,7 +80,7 @@
   "settings.enable_gutenberg.label": "Project Gutenberg catalog",
   "settings.enable_gutenberg.help": "Include additional public-domain books from Gutendex when available.",
   "settings.language.label": "Catalog language",
-  "settings.language.help": "Filter curated shelves and live search results by language.",
+  "settings.language.help": "French uses Audible France and excludes editions whose French language is not confirmed.",
   "settings.language.en": "English",
   "settings.language.any": "Any language",
   "settings.catalog_size.label": "Catalog depth",
@@ -112,5 +112,6 @@
   "view.status.action_refresh": "Clear metadata cache",
   "view.status.action_test": "Test catalog connections",
   "view.status.notice_cleared": "Metadata cache cleared. Next library sync will refresh all shelves.",
-  "view.status.notice_tested": "Catalog connectivity check finished."
+  "view.status.notice_tested": "Catalog connectivity check finished.",
+  "settings.language.fr": "French"
 }

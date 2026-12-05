@@ -325,7 +325,7 @@ export interface PluginSettings {
   enableStandardEbooks: boolean;
   enableLibriVox: boolean;
   enableGutenberg: boolean;
-  language: "en" | "any";
+  language: "en" | "fr" | "any";
   catalogSize: "compact" | "standard" | "large";
   ebookCategories: string;
   audiobookCategories: string;

@@ -1951,3 +1951,80 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
     );
   });
 });
+
+// French catalogs and matching must not borrow a different spoken edition.
+import { readSettings } from "../src/cache.ts";
+import { acceptsLanguage } from "../src/text.ts";
+import { fetchAudibleByAsin, searchAudible, fetchAudibleCatalog } from "../src/providers/audible.ts";
+import { searchLibriVox } from "../src/providers/librivox.ts";
+import { shouldDeleteStoredKindItem } from "../src/hygiene.ts";
+import { readFileSync } from "node:fs";
+
+describe("French audiobook editions", () => {
+  const product = (asin: string, language?: string) => ({
+    asin, title: "Le Messie de Dune", language,
+    authors: [{ name: "Frank Herbert" }], narrators: [{ name: "Lecteur Exemple" }],
+    runtime_length_min: 600, format_type: "unabridged", release_date: "2020-01-01",
+    product_images: { "500": "https://m.media-amazon.com/images/example.jpg" },
+  });
+  it("uses Audible France, filters unknown/foreign languages and isolates detail cache", () => {
+    const urls: string[] = [];
+    const host = installMockHost({ settings: { language: "fr" }, httpHandler: req => {
+      urls.push(req.url);
+      const p = product("B012345678", req.url.includes("audible.fr") ? "french" : "english");
+      return { status: 200, body: JSON.stringify(req.url.includes("/B012345678") ? { product: p } : {
+        products: [p, product("B012345679", "english"), product("B012345670")],
+      }) };
+    } });
+    assert.equal(readSettings().language, "fr");
+    const french = searchAudible("Dune", readSettings());
+    assert.equal(french.length, 1);
+    assert.equal(french[0].language, "French");
+    assert.equal(fetchAudibleByAsin("B012345678", readSettings())?.language, "French");
+    host.settings.language = "en";
+    assert.equal(fetchAudibleByAsin("B012345678", readSettings())?.language, "English");
+    assert.ok(urls.some(u => u.startsWith("https://api.audible.fr/")));
+    assert.ok(urls.some(u => u.startsWith("https://api.audible.com/")));
+  });
+  it("does not reuse US category IDs for French discovery and asks LibriVox for French", () => {
+    const urls: string[] = [];
+    installMockHost({ settings: { language: "fr" }, httpHandler: req => {
+      urls.push(req.url);
+      return { status: 200, body: JSON.stringify({ products: [], books: [] }) };
+    } });
+    fetchAudibleCatalog(readSettings());
+    searchAudible("", readSettings(), { genre: "Science fiction" });
+    searchLibriVox("Dune", readSettings());
+    assert.ok(urls.filter(u => u.includes("audible")).every(u => u.includes("audible.fr") && !u.includes("category_id=")));
+    assert.ok(urls.some(u => u.includes("librivox") && u.includes("language=French")));
+  });
+  it("requires French evidence in releases, including ones carrying the right ASIN", () => {
+    installMockHost();
+    const entry = {
+      kind: "audiobooks" as const, source: "audible" as const, sourceId: "aud-B012345678",
+      title: "Le Messie de Dune", authors: [{ name: "Frank Herbert", role: "Author" }],
+      genres: ["Science fiction"], curated: [], language: "French", asin: "B012345678",
+      durationSec: 36000, format: "m4b", unabridged: true,
+    };
+    const item = entryToKindItem(entry);
+    for (const tag of ["FR", "FRENCH", "VFF", "français"]) {
+      assert.equal(scoreCandidate(item, { title: `Frank.Herbert.Le.Messie.de.Dune.${tag}.M4B`, size: 400_000_000 }).rejected, false, tag);
+    }
+    for (const tag of ["", "ENGLISH", "FR.ENGLISH"]) {
+      assert.equal(scoreCandidate(item, { title: `Frank Herbert Le Messie de Dune B012345678 ${tag} M4B`, size: 400_000_000 }).rejected, true, tag);
+    }
+    assert.equal(mergeEntries([entry, { ...entry, sourceId: "english", language: "English" }, { ...entry, sourceId: "unknown", language: undefined }], "fr").length, 1);
+    assert.equal(shouldDeleteStoredKindItem("audiobooks", item, "fr"), false);
+    assert.equal(shouldDeleteStoredKindItem("audiobooks", entryToKindItem({ ...entry, language: "English" }), "fr"), true);
+    assert.equal(acceptsLanguage("fr-CA", "fr"), true);
+    assert.equal(acceptsLanguage(undefined, "fr"), false);
+    assert.equal(isAbridgedReleaseName("Dune version abrégée FR"), true);
+  });
+  it("translates every declared string and declares the French catalog permission", () => {
+    const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
+    const fr = JSON.parse(readFileSync(new URL("../i18n/fr.json", import.meta.url), "utf8"));
+    assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
+    const man = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+    assert.ok(man.ether.permissions.network.includes("api.audible.fr"));
+  });
+});

@@ -1,3 +1,4 @@
+import { audibleApi } from "./providers/audible.ts";
 // Console Status page ViewSpec (/ether/view/status) and owner actions.
 // Every user-visible string in the ViewSpec uses a $t: key or {$: ...} data ref.
 
@@ -161,7 +162,7 @@ export function runCatalogConnectivityTest(settings: PluginSettings): {
   }
 
   if (settings.enableAudibleMetadata) {
-    const r = fetchText("https://api.audible.com/1.0/catalog/products?num_results=1", {
+    const r = fetchText(`${audibleApi(settings)}?num_results=1`, {
       provider: "audible",
       settings,
     });

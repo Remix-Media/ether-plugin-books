@@ -88,6 +88,7 @@ interface OpenLibraryEditionsResponse {
 }
 
 export interface PreferredLanguageEdition {
+  title?: string;
   coverUrl?: string;
   publisher?: string;
   isbn?: string;
@@ -145,12 +146,12 @@ const AUDIO_FORMAT_RE = /\b(audio|eaudiobook|mp3|cd|cassette|playaway|sound\s*re
 const PRINT_FORMAT_RE = /^(?:hardcover|paperback|trade\s*paperback|mass\s*market\s*paperback|ebook|electronic\s*resource|library\s*binding|softcover|kindle)$/i;
 
 function editionMatchesLanguage(langs: Array<{ key?: string } | string> | undefined, language: string): boolean {
-  if (language !== "en") return true;
+  if (language !== "en" && language !== "fr") return true;
   if (!Array.isArray(langs) || langs.length === 0) return false;
   return langs.some((l) => {
     const raw = typeof l === "string" ? l : l?.key || "";
     const code = raw.replace(/^\/languages\//i, "").trim().toLowerCase();
-    return code === "eng" || code === "en" || code === "english";
+    return language === "fr" ? ["fre", "fra", "fr", "french"].includes(code) : ["eng", "en", "english"].includes(code);
   });
 }
 
@@ -200,6 +201,7 @@ function pickInlinePreferredEdition(
     const years = (ed.publish_year || []).filter((y) => y >= 1400 && y <= new Date().getUTCFullYear() + 2);
     const minYear = years.length > 0 ? Math.min(...years) : undefined;
     return {
+      title: ed.title?.trim(),
       coverUrl: olCoverUrl(ed.cover_i),
       publisher: pub,
       isbn,
@@ -522,6 +524,7 @@ function mapSearchDoc(
   if (language === "en" && isLikelyNonEnglishText(rawTitle)) return null;
 
   const inlineEd = pickInlinePreferredEdition(doc, language);
+  if (language === "fr" && !inlineEd) return null;
   const coverUrl = inlineEd?.coverUrl || olCoverUrl(doc.cover_i);
   const { isbn, isbn13 } = inlineEd?.isbn
     ? { isbn: inlineEd.isbn, isbn13: inlineEd.isbn13 }
@@ -550,8 +553,8 @@ function mapSearchDoc(
     kind: "books",
     source: "openlibrary",
     sourceId: stableExternalId("ol", workId),
-    title: seriesInfo.cleanTitle,
-    subtitle: rawSubtitle,
+    title: language === "fr" ? inlineEd?.title || seriesInfo.cleanTitle : seriesInfo.cleanTitle,
+    subtitle: language === "fr" ? undefined : rawSubtitle,
     summary:
       clampSummary(firstSentence) ||
       buildFallbackSummary({
@@ -577,7 +580,7 @@ function mapSearchDoc(
     isbn13,
     pages: doc.number_of_pages_median && doc.number_of_pages_median > 0 ? doc.number_of_pages_median : undefined,
     format: "epub",
-    language: pickBestLanguage(doc.language),
+    language: language === "fr" && inlineEd ? "French" : pickBestLanguage(doc.language),
     coverUrl,
   };
 }
@@ -842,7 +845,7 @@ export function fetchOpenLibraryCatalog(settings: PluginSettings): NormalizedEnt
   for (const aw of OL_AWARD_QUERIES) {
     const qs = encodeQuery({
       q: settings.language === "en" ? `${aw.query} language:eng` : aw.query,
-      lang: settings.language === "en" ? "en" : undefined,
+      lang: settings.language === "any" ? undefined : settings.language,
       sort: "editions",
       limit: awardLimit,
       fields: SEARCH_FIELDS,
@@ -873,8 +876,8 @@ export function fetchOpenLibraryCatalog(settings: PluginSettings): NormalizedEnt
     const sp = OL_CURATED_SERIES[i];
     const qs = encodeQuery({
       q: sp.query,
-      language: settings.language === "en" ? "eng" : undefined,
-      lang: settings.language === "en" ? "en" : undefined,
+      language: settings.language === "fr" ? "fre" : settings.language === "en" ? "eng" : undefined,
+      lang: settings.language === "any" ? undefined : settings.language,
       limit: 5,
       fields: SEARCH_FIELDS,
     });
@@ -923,8 +926,8 @@ export function fetchOpenLibraryCatalog(settings: PluginSettings): NormalizedEnt
   for (const eq of editorialQueries) {
     const eqs = encodeQuery({
       q: eq.q,
-      language: settings.language === "en" ? "eng" : undefined,
-      lang: settings.language === "en" ? "en" : undefined,
+      language: settings.language === "fr" ? "fre" : settings.language === "en" ? "eng" : undefined,
+      lang: settings.language === "any" ? undefined : settings.language,
       limit: 5,
       fields: SEARCH_FIELDS,
     });
@@ -964,8 +967,8 @@ export function fetchOpenLibraryCatalog(settings: PluginSettings): NormalizedEnt
     const rq = recentQueries[i];
     const rqs = encodeQuery({
       q: rq.q,
-      language: settings.language === "en" ? "eng" : undefined,
-      lang: settings.language === "en" ? "en" : undefined,
+      language: settings.language === "fr" ? "fre" : settings.language === "en" ? "eng" : undefined,
+      lang: settings.language === "any" ? undefined : settings.language,
       limit: 4,
       fields: SEARCH_FIELDS,
     });
@@ -1008,8 +1011,8 @@ export function searchOpenLibrary(
   } else {
     params.q = query.trim();
   }
-  if (settings.language === "en") {
-    params.language = "eng";
+  if (settings.language !== "any") {
+    params.language = settings.language === "fr" ? "fre" : "eng";
     params.lang = "en";
   }
   const qs = encodeQuery(params);
