@@ -1,6 +1,6 @@
 {
   "id": "ether.books",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "name": "Books and audiobooks",
   "description": "Adds Books and Audiobooks libraries powered by Open Library, Hardcover, Audible catalog metadata, Standard Ebooks and LibriVox, with free public-domain reading and listening plus release matching through configured sources.",
   "ether": {
@@ -17,6 +17,7 @@
         "openlibrary.org",
         "covers.openlibrary.org",
         "api.audible.com",
+        "api.audible.fr",
         "m.media-amazon.com",
         "standardebooks.org",
         "librivox.org",
@@ -37,7 +38,8 @@
       }
     },
     "strings": {
-      "en": "i18n/en.json"
+      "en": "i18n/en.json",
+      "fr": "i18n/fr.json"
     },
     "settings": {
       "$ref": "settings.schema.json"

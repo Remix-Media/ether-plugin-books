@@ -3,7 +3,7 @@
 // deduplication (one canonical edition per work; dramatised audio belongs only
 // to audiobooks, never books).
 
-import { canonicalizeGenres, dedupeStrings, extractSurname, normalizeText } from "./text.ts";
+import { canonicalizeGenres, dedupeStrings, extractSurname, normalizeText, acceptsLanguage } from "./text.ts";
 import type { KindItem, NormalizedEntry } from "./types.ts";
 
 // Non-book physical products, merchandise, sheet music, RPG rulebooks, study guides,
@@ -365,6 +365,7 @@ export function inferGenresFromMetadata(
 }
 
 export function isRejectedEntry(entry: NormalizedEntry, language = "en"): boolean {
+  if (language === "fr" && !acceptsLanguage(entry.language, language)) return true;
   const authorNames = entry.authors.map((a) => a.name);
   const input: HygieneInput = {
     kind: entry.kind,
@@ -536,6 +537,7 @@ export function shouldDeleteStoredKindItem(
   language = "en",
 ): boolean {
   const fields = item.fields || {};
+  if (language === "fr" && !acceptsLanguage(item.hints?.language || fields.language, language)) return true;
   const authors = Array.isArray(fields.authors)
     ? (fields.authors as Array<{ name?: string } | string>).map((a) =>
         typeof a === "string" ? a : a?.name || "",

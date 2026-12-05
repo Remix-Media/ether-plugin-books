@@ -20,6 +20,7 @@ import {
   normalizeAsin,
   normalizeIsbn,
   normalizeLanguage,
+  acceptsLanguage,
   normalizeRating,
   parseIsoDateToUnix,
   parseSeriesPosition,
@@ -28,7 +29,9 @@ import {
 } from "../text.ts";
 import type { NormalizedEntry, PersonCredit, PluginSettings } from "../types.ts";
 
-const AUDIBLE_API = "https://api.audible.com/1.0/catalog/products";
+export function audibleApi(settings: PluginSettings): string {
+  return `https://api.audible.${settings.language === "fr" ? "fr" : "com"}/1.0/catalog/products`;
+}
 const RESPONSE_GROUPS =
   "contributors,media,product_attrs,product_desc,product_extended_attrs,rating,series,category_ladders";
 
@@ -309,7 +312,7 @@ function queryAudible(
     image_sizes: 500,
     ...params,
   });
-  const data = fetchJson<AudibleCatalogResponse>(`${AUDIBLE_API}?${qs}`, {
+  const data = fetchJson<AudibleCatalogResponse>(`${audibleApi(settings)}?${qs}`, {
     provider: "audible",
     settings,
     cacheKey,
@@ -319,9 +322,7 @@ function queryAudible(
   const out: NormalizedEntry[] = [];
   for (const prod of data.products) {
     if (
-      settings.language === "en" &&
-      prod.language &&
-      prod.language.toLowerCase() !== "english"
+      !acceptsLanguage(prod.language, settings.language)
     ) {
       continue;
     }
@@ -486,18 +487,24 @@ const AUDIBLE_CURATED_SLICES: Array<{
   },
 ];
 
+const AUDIBLE_FRENCH_SLICES: typeof AUDIBLE_CURATED_SLICES = [
+  { key: "fr-popular", params: { products_sort_by: "BestSellers", num_results: 40 }, curated: ["Popular this week"], minRatings: 0 },
+  { key: "fr-new", params: { products_sort_by: "-ReleaseDate", num_results: 40 }, curated: ["New and notable"], minRatings: 0 },
+];
+
 export function fetchAudibleCatalog(settings: PluginSettings): NormalizedEntry[] {
   if (!settings.enableAudibleMetadata) return [];
+  const slices = settings.language === "fr" ? AUDIBLE_FRENCH_SLICES : AUDIBLE_CURATED_SLICES;
   const maxSlices =
     settings.catalogSize === "compact"
-      ? 10
+      ? Math.min(10, slices.length)
       : settings.catalogSize === "large"
-        ? AUDIBLE_CURATED_SLICES.length
-        : AUDIBLE_CURATED_SLICES.length;
+        ? slices.length
+        : slices.length;
 
   const out: NormalizedEntry[] = [];
   for (let i = 0; i < maxSlices; i++) {
-    const slice = AUDIBLE_CURATED_SLICES[i];
+    const slice = slices[i];
     out.push(
       ...queryAudible(
         slice.params,
@@ -533,7 +540,7 @@ export function searchAudible(
   } else if (opts?.narrator) {
     params.narrator = opts.narrator;
   } else if (opts?.genre) {
-    const catId = AUDIBLE_GENRE_TO_CATEGORY[opts.genre.toLowerCase()];
+    const catId = settings.language === "fr" ? undefined : AUDIBLE_GENRE_TO_CATEGORY[opts.genre.toLowerCase()];
     if (catId) {
       params.category_id = catId;
       params.keywords = "bestseller";
@@ -565,12 +572,12 @@ export function fetchAudibleByAsin(
   const asin = normalizeAsin(asinOrId.replace(/^aud-/, ""));
   if (!asin) return null;
   const qs = encodeQuery({ response_groups: RESPONSE_GROUPS, image_sizes: 500 });
-  const data = fetchJson<AudibleProductResponse>(`${AUDIBLE_API}/${asin}?${qs}`, {
+  const data = fetchJson<AudibleProductResponse>(`${audibleApi(settings)}/${asin}?${qs}`, {
     provider: "audible",
     settings,
-    cacheKey: `aud:asin:${asin}`,
+    cacheKey: `aud:asin:${settings.language}:${asin}`,
     cacheTtlSec: 24 * 3600,
   });
-  if (!data?.product) return null;
+  if (!data?.product || !acceptsLanguage(data.product.language, settings.language)) return null;
   return mapAudibleProduct(data.product);
 }

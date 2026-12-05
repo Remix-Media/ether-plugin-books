@@ -47,7 +47,8 @@ export function readSettings(): PluginSettings {
   const strVal = (k: string, def: string): string =>
     typeof raw[k] === "string" && (raw[k] as string).trim() ? (raw[k] as string).trim() : def;
 
-  const lang = strVal("language", "en") === "any" ? "any" : "en";
+  const requestedLanguage = strVal("language", "en");
+  const lang = requestedLanguage === "fr" || requestedLanguage === "any" ? requestedLanguage : "en";
   const sizeRaw = strVal("catalog_size", "standard");
   const catalogSize =
     sizeRaw === "compact" || sizeRaw === "large" ? sizeRaw : "standard";

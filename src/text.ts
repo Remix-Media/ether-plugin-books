@@ -280,6 +280,10 @@ export function normalizeLanguage(raw: unknown): string | undefined {
     fre: "French",
     fra: "French",
     french: "French",
+    français: "French",
+    francais: "French",
+    "fr-fr": "French",
+    "fr-ca": "French",
     de: "German",
     ger: "German",
     deu: "German",
@@ -415,4 +419,12 @@ export function dedupeStrings(values: string[], max = 20): string[] {
     if (out.length >= max) break;
   }
   return out;
+}
+
+// French mode requires a positively identified edition; unknown is not French.
+export function acceptsLanguage(raw: unknown, language: string): boolean {
+  const actual = normalizeLanguage(raw);
+  if (language === "fr") return actual === "French";
+  if (language === "en") return !actual || actual === "English";
+  return true;
 }
