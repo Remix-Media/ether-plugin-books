@@ -1,3 +1,10 @@
+import { fetchAudioRSS } from "./providers/rssaudio.ts";
+import {
+  fetchAudiobookshelf,
+  fetchAudiobookshelfById,
+} from "./providers/audiobookshelf.ts";
+import { fetchAddon } from "./providers/addon.ts";
+import { recordingIdentity } from "./editions.ts";
 // Curated catalog orchestration, deduplication, KindItem conversion,
 // incremental /changes state, /search, and /expand facet hydration.
 
@@ -24,8 +31,20 @@ import {
   repairStoredKindItem,
   shouldDeleteStoredKindItem,
 } from "./hygiene.ts";
-import { fetchAudibleByAsin, fetchAudibleCatalog, searchAudible } from "./providers/audible.ts";
-import { fetchHardcoverCatalog, searchHardcover } from "./providers/hardcover.ts";
+import {
+  fetchAudibleByAsin,
+  fetchAudibleCatalog,
+  searchAudible,
+} from "./providers/audible.ts";
+import { fetchArchive, fetchArchiveById } from "./providers/archive.ts";
+import {
+  fetchLitteratureAudio,
+  fetchLitteratureById,
+} from "./providers/litteratureaudio.ts";
+import {
+  fetchHardcoverCatalog,
+  searchHardcover,
+} from "./providers/hardcover.ts";
 import {
   fetchLibriVoxById,
   fetchLibriVoxCatalog,
@@ -61,12 +80,22 @@ import type {
 } from "./types.ts";
 
 function dedupeKey(entry: NormalizedEntry): string {
+  if (entry.kind === "audiobooks")
+    return recordingIdentity({
+      ...entry,
+      narrators: entry.narrators?.map((n) => n.name),
+    });
   const titleNorm = canonicalWorkTitle(entry.title);
-  const authorSurname = entry.authors[0]?.name ? extractSurname(entry.authors[0].name) : "";
+  const authorSurname = entry.authors[0]?.name
+    ? extractSurname(entry.authors[0].name)
+    : "";
   return `${entry.kind}:${titleNorm}:${authorSurname}`;
 }
 
-function mergePeople(primary: PersonCredit[], secondary: PersonCredit[]): PersonCredit[] {
+function mergePeople(
+  primary: PersonCredit[],
+  secondary: PersonCredit[],
+): PersonCredit[] {
   const byKey = new Map<string, PersonCredit>();
   for (const p of [...primary, ...secondary]) {
     const key = normalizeText(p.name);
@@ -81,7 +110,10 @@ function mergePeople(primary: PersonCredit[], secondary: PersonCredit[]): Person
   return Array.from(byKey.values()).slice(0, 8);
 }
 
-export function mergeEntries(entries: NormalizedEntry[], language = "en"): NormalizedEntry[] {
+export function mergeEntries(
+  entries: NormalizedEntry[],
+  language = "any",
+): NormalizedEntry[] {
   const byKey = new Map<string, NormalizedEntry>();
   const order: string[] = [];
 
@@ -101,7 +133,8 @@ export function mergeEntries(entries: NormalizedEntry[], language = "en"): Norma
       continue;
     }
 
-    const incomingWins = editionQualityScore(raw) > editionQualityScore(existing);
+    const incomingWins =
+      editionQualityScore(raw) > editionQualityScore(existing);
     const base = incomingWins ? { ...raw } : { ...existing };
     const other = incomingWins ? existing : raw;
 
@@ -113,11 +146,17 @@ export function mergeEntries(entries: NormalizedEntry[], language = "en"): Norma
     base.genres = dedupeStrings([...base.genres, ...other.genres], 6);
     base.curated = dedupeStrings([...base.curated, ...other.curated], 8);
     if (base.awards || other.awards) {
-      base.awards = dedupeStrings([...(base.awards || []), ...(other.awards || [])], 6);
+      base.awards = dedupeStrings(
+        [...(base.awards || []), ...(other.awards || [])],
+        6,
+      );
     }
     if (!base.summary && other.summary) base.summary = other.summary;
     if (!base.coverUrl && other.coverUrl) base.coverUrl = other.coverUrl;
-    if ((!base.series && other.series) || (!base.seriesIndex && other.seriesIndex)) {
+    if (
+      (!base.series && other.series) ||
+      (!base.seriesIndex && other.seriesIndex)
+    ) {
       base.series = canonicalizeSeriesName(other.series || base.series);
       base.seriesIndex = other.seriesIndex ?? base.seriesIndex;
       base.seriesNumber = other.seriesNumber || base.seriesNumber;
@@ -127,12 +166,16 @@ export function mergeEntries(entries: NormalizedEntry[], language = "en"): Norma
     if (!base.asin && other.asin) base.asin = other.asin;
     if (!base.publisher && other.publisher) base.publisher = other.publisher;
     if (!base.pages && other.pages) base.pages = other.pages;
-    if (!base.durationSec && other.durationSec) base.durationSec = other.durationSec;
+    if (!base.durationSec && other.durationSec)
+      base.durationSec = other.durationSec;
     if (!base.year && other.year) base.year = other.year;
     if (!base.released && other.released) base.released = other.released;
     if (!base.rating && other.rating) base.rating = other.rating;
     if (other.directSources && other.directSources.length > 0) {
-      base.directSources = [...(base.directSources || []), ...other.directSources];
+      base.directSources = [
+        ...(base.directSources || []),
+        ...other.directSources,
+      ];
     }
     if (!base.parts && other.parts) {
       base.parts = other.parts;
@@ -141,7 +184,11 @@ export function mergeEntries(entries: NormalizedEntry[], language = "en"): Norma
     byKey.set(key, base);
   }
 
-  return dedupeSeriesEditions(order.map((k) => byKey.get(k)!));
+  const all = order.map((k) => byKey.get(k)!);
+  const books = new Set(
+    dedupeSeriesEditions(all.filter((e) => e.kind === "books")),
+  );
+  return all.filter((e) => e.kind === "audiobooks" || books.has(e));
 }
 
 function displaySourceName(src: NormalizedEntry["source"]): string {
@@ -156,6 +203,18 @@ function displaySourceName(src: NormalizedEntry["source"]): string {
       return "Project Gutenberg";
     case "audible":
       return "Audible";
+    case "audiocite":
+      return "Audiocité";
+    case "radiofrance":
+      return "Radio France";
+    case "audiobookshelf":
+      return "Audiobookshelf";
+    case "addon":
+      return "Audiobook addon";
+    case "archive":
+      return "Internet Archive";
+    case "litteratureaudio":
+      return "Littérature Audio";
     case "librivox":
       return "LibriVox";
     default:
@@ -163,7 +222,10 @@ function displaySourceName(src: NormalizedEntry["source"]): string {
   }
 }
 
-function displayFormatName(fmt: NormalizedEntry["format"], isAudio: boolean): string {
+function displayFormatName(
+  fmt: NormalizedEntry["format"],
+  isAudio: boolean,
+): string {
   const f = (fmt || (isAudio ? "m4b" : "epub")).toUpperCase();
   if (isAudio) return f === "MP3" ? "MP3" : "M4B";
   if (f === "PDF" || f === "CBZ") return f;
@@ -185,7 +247,7 @@ export function entryToKindItem(entry: NormalizedEntry): KindItem {
     authors: entry.authors,
     source: displaySourceName(entry.source),
     format: displayFormatName(entry.format, isAudio),
-    language: entry.language || "English",
+    language: entry.language || "Unknown",
   };
   if (entry.genres.length > 0) {
     fields.genres = entry.genres;
@@ -201,6 +263,10 @@ export function entryToKindItem(entry: NormalizedEntry): KindItem {
   if (entry.releaseDate) fields.release_date = entry.releaseDate;
 
   if (isAudio) {
+    fields.availability =
+      entry.partUrls?.length || entry.directSources?.length
+        ? "Direct audio"
+        : "Indexer required";
     if (entry.narrators && entry.narrators.length > 0) {
       fields.narrators = entry.narrators;
     }
@@ -209,7 +275,8 @@ export function entryToKindItem(entry: NormalizedEntry): KindItem {
       const bucket = durationLengthBucket(entry.durationSec);
       if (bucket) fields.length = bucket;
     }
-    fields.unabridged = entry.unabridged !== false;
+    if (typeof entry.unabridged === "boolean")
+      fields.unabridged = entry.unabridged;
     if (entry.asin) fields.asin = entry.asin;
   } else {
     if (entry.pages && entry.pages > 0) {
@@ -245,24 +312,42 @@ export function entryToKindItem(entry: NormalizedEntry): KindItem {
   // Enforce Ether's 16 KiB MaxKindHintsBytes limit safely for books with 100+ chapters
   // while preserving size and durationSec on every part for W196 multi-part playback.
   const MAX_HINTS_SAFE = 14_500;
-  if (hints.parts && hints.parts.length > 0 && JSON.stringify(hints).length > MAX_HINTS_SAFE) {
+  if (
+    hints.parts &&
+    hints.parts.length > 0 &&
+    JSON.stringify(hints).length > MAX_HINTS_SAFE
+  ) {
     // Pass 1: keep full {name, mime, durationSec, size} with shorter chapter titles.
     hints.parts = hints.parts.map((p, idx) => ({
-      name: p.name.length > 24 ? p.name.slice(0, 21).trim() + "..." : p.name || `Part ${idx + 1}`,
+      name:
+        p.name.length > 24
+          ? p.name.slice(0, 21).trim() + "..."
+          : p.name || `Part ${idx + 1}`,
       mime: p.mime,
       durationSec: p.durationSec,
       size: p.size,
     }));
   }
-  if (hints.parts && hints.parts.length > 0 && JSON.stringify(hints).length > MAX_HINTS_SAFE) {
+  if (
+    hints.parts &&
+    hints.parts.length > 0 &&
+    JSON.stringify(hints).length > MAX_HINTS_SAFE
+  ) {
     // Pass 2: omit redundant per-part mime (resolver still returns audio/mpeg) while keeping size & durationSec.
     hints.parts = hints.parts.map((p, idx) => ({
-      name: p.name.length > 24 ? p.name.slice(0, 21).trim() + "..." : p.name || `Part ${idx + 1}`,
+      name:
+        p.name.length > 24
+          ? p.name.slice(0, 21).trim() + "..."
+          : p.name || `Part ${idx + 1}`,
       durationSec: p.durationSec,
       size: p.size,
     }));
   }
-  if (hints.parts && hints.parts.length > 0 && JSON.stringify(hints).length > MAX_HINTS_SAFE) {
+  if (
+    hints.parts &&
+    hints.parts.length > 0 &&
+    JSON.stringify(hints).length > MAX_HINTS_SAFE
+  ) {
     // Pass 3: ultra-long audiobooks (200+ sections) — compact numbered labels with size & durationSec intact.
     hints.parts = hints.parts.map((p, idx) => ({
       name: `Part ${idx + 1}`,
@@ -270,7 +355,11 @@ export function entryToKindItem(entry: NormalizedEntry): KindItem {
       size: p.size,
     }));
   }
-  if (hints.parts && hints.parts.length > 0 && JSON.stringify(hints).length > MAX_HINTS_SAFE) {
+  if (
+    hints.parts &&
+    hints.parts.length > 0 &&
+    JSON.stringify(hints).length > MAX_HINTS_SAFE
+  ) {
     hints.parts = hints.parts.slice(0, 250).map((p, idx) => ({
       name: `P${idx + 1}`,
       durationSec: p.durationSec,
@@ -279,7 +368,9 @@ export function entryToKindItem(entry: NormalizedEntry): KindItem {
   }
 
   const subNorm = entry.subtitle ? normalizeText(entry.subtitle) : "";
-  const titleAlreadyHasSub = Boolean(subNorm && normalizeText(entry.title).includes(subNorm));
+  const titleAlreadyHasSub = Boolean(
+    subNorm && normalizeText(entry.title).includes(subNorm),
+  );
   const titleDisplay =
     entry.subtitle && entry.title.length < 40 && !titleAlreadyHasSub
       ? `${entry.title}: ${entry.subtitle}`
@@ -288,7 +379,10 @@ export function entryToKindItem(entry: NormalizedEntry): KindItem {
   const item: KindItem = {
     id: entry.sourceId,
     level: isAudio ? "audiobook" : "book",
-    index: entry.seriesIndex && entry.seriesIndex > 0 ? entry.seriesIndex : undefined,
+    index:
+      entry.seriesIndex && entry.seriesIndex > 0
+        ? entry.seriesIndex
+        : undefined,
     title: titleDisplay,
     sortTitle: deriveSortTitle(titleDisplay),
     summary: entry.summary,
@@ -306,18 +400,41 @@ export function entryToKindItem(entry: NormalizedEntry): KindItem {
   return item;
 }
 
+export function prioritizeAudio(
+  entries: NormalizedEntry[],
+  settings: PluginSettings,
+): NormalizedEntry[] {
+  const priority = (settings.sourcePriority || "")
+    .split(",")
+    .map((s) => s.trim());
+  const rank = (e: NormalizedEntry) => {
+    const n = priority.indexOf(e.source);
+    return n < 0 ? priority.length : n;
+  };
+  return [...entries].sort((a, b) => rank(a) - rank(b));
+}
+
 export function buildCatalogItems(
   kind: "books" | "audiobooks",
   settings: PluginSettings,
 ): KindItem[] {
-  const cacheKey = `cat3:${kind}:${settings.language}:${settings.catalogSize}:${settings.hardcoverToken ? "hc1" : "hc0"}:${settings.enableOpenLibrary ? 1 : 0}${settings.enableAudibleMetadata ? 1 : 0}${settings.enableStandardEbooks ? 1 : 0}${settings.enableLibriVox ? 1 : 0}${settings.enableGutenberg ? 1 : 0}`;
+  if (settings.language === "fr-first") {
+    const french = buildCatalogItems(kind, { ...settings, language: "fr" });
+    const other = buildCatalogItems(kind, { ...settings, language: "any" });
+    const seen = new Set(french.map((i) => i.id));
+    return [...french, ...other.filter((i) => !seen.has(i.id))];
+  }
+  const cacheKey = `cat3:${kind}:${settings.language}:${settings.catalogSize}:${settings.hardcoverToken ? "hc1" : "hc0"}:${settings.enableOpenLibrary ? 1 : 0}${settings.enableAudibleMetadata ? 1 : 0}${settings.enableStandardEbooks ? 1 : 0}${settings.enableLibriVox ? 1 : 0}${settings.enableGutenberg ? 1 : 0}${settings.enableLitteratureAudio ? ":la1" : ""}${settings.enableArchive ? ":ia1" : ""}${settings.playableOnly ? ":direct1" : ""}${settings.sourcePriority && settings.sourcePriority !== "litteratureaudio,audiocite,librivox,archive,audiobookshelf,radiofrance,addon,audible,hardcover" ? ":priority:" + fnv1aHex(settings.sourcePriority) : ""}${settings.enableAudiocite ? ":ac1" : ""}${settings.enableRadioFrance ? ":rf:" + fnv1aHex(settings.radioFranceFeed) : ""}${settings.enableAudiobookshelf ? ":abs:" + fnv1aHex(settings.audiobookshelfUrl + settings.audiobookshelfLibrary) : ""}${settings.enableAddon ? ":addon:" + fnv1aHex(settings.addonManifestUrl) : ""}`;
   const cached = cacheGet<KindItem[]>(cacheKey);
   if (cached && cached.length > 0) {
     return cached;
   }
 
   const raw: NormalizedEntry[] = [];
-  const sourceStats: Record<string, { ok: boolean; count: number; note?: string }> = {};
+  const sourceStats: Record<
+    string,
+    { ok: boolean; count: number; note?: string }
+  > = {};
 
   if (kind === "books") {
     if (settings.hardcoverToken) {
@@ -331,7 +448,10 @@ export function buildCatalogItems(
       raw.push(...ol);
     }
     if (settings.enableStandardEbooks) {
-      const se = fetchStandardEbooks(settings, settings.catalogSize === "compact" ? 20 : 40);
+      const se = fetchStandardEbooks(
+        settings,
+        settings.catalogSize === "compact" ? 20 : 40,
+      );
       sourceStats["standard_ebooks"] = { ok: se.length > 0, count: se.length };
       raw.push(...se);
     }
@@ -348,8 +468,39 @@ export function buildCatalogItems(
     }
     if (settings.hardcoverToken) {
       const hc = fetchHardcoverCatalog("audiobooks", settings);
-      sourceStats["hardcover_audiobooks"] = { ok: hc.length > 0, count: hc.length };
+      sourceStats["hardcover_audiobooks"] = {
+        ok: hc.length > 0,
+        count: hc.length,
+      };
       raw.push(...hc);
+    }
+    for (const source of ["audiocite", "radiofrance"] as const) {
+      const entries = fetchAudioRSS(source, settings);
+      sourceStats[source] = { ok: entries.length > 0, count: entries.length };
+      raw.push(...entries);
+    }
+    if (settings.enableAudiobookshelf) {
+      const entries = fetchAudiobookshelf(settings);
+      sourceStats["audiobookshelf"] = {
+        ok: entries.length > 0,
+        count: entries.length,
+      };
+      raw.push(...entries);
+    }
+    if (settings.enableAddon) {
+      const entries = fetchAddon(settings);
+      sourceStats["addon"] = { ok: entries.length > 0, count: entries.length };
+      raw.push(...entries);
+    }
+    if (settings.enableArchive) {
+      const ia = fetchArchive(settings);
+      sourceStats["archive"] = { ok: ia.length > 0, count: ia.length };
+      raw.push(...ia);
+    }
+    if (settings.enableLitteratureAudio) {
+      const la = fetchLitteratureAudio(settings);
+      sourceStats["litteratureaudio"] = { ok: la.length > 0, count: la.length };
+      raw.push(...la);
     }
     if (settings.enableLibriVox) {
       const lv = fetchLibriVoxCatalog(settings);
@@ -358,8 +509,18 @@ export function buildCatalogItems(
     }
   }
 
-  const merged = mergeEntries(raw, settings.language);
-  const items = merged.map(entryToKindItem);
+  const merged = mergeEntries(
+    kind === "audiobooks" ? prioritizeAudio(raw, settings) : raw,
+    settings.language,
+  );
+  const items = merged
+    .filter(
+      (e) =>
+        !settings.playableOnly ||
+        !!e.directSources?.length ||
+        !!e.partUrls?.length,
+    )
+    .map(entryToKindItem);
 
   if (items.length > 0) {
     cachePut(cacheKey, items, 3 * 3600);
@@ -387,7 +548,10 @@ export function buildCatalogItems(
 
 // Preserve curated catalog metadata (series, index, curated shelves, awards, richer genres)
 // when live /search or /expand returns an item that already exists in our snapshot cache.
-function mergeWithExistingSnapshot(kind: "books" | "audiobooks", item: KindItem): KindItem {
+function mergeWithExistingSnapshot(
+  kind: "books" | "audiobooks",
+  item: KindItem,
+): KindItem {
   const prev = loadItemSnapshot(kind, item.id);
   if (!prev) return item;
   const next: KindItem = {
@@ -397,7 +561,10 @@ function mergeWithExistingSnapshot(kind: "books" | "audiobooks", item: KindItem)
   };
   if ((!next.index || !next.fields.series) && prev.fields?.series) {
     next.fields.series = canonicalizeSeriesName(String(prev.fields.series));
-    next.hints.series = typeof next.fields.series === "string" ? next.fields.series : next.hints.series;
+    next.hints.series =
+      typeof next.fields.series === "string"
+        ? next.fields.series
+        : next.hints.series;
     if (prev.index && !next.index) next.index = prev.index;
     if (prev.fields.series_number && !next.fields.series_number) {
       next.fields.series_number = prev.fields.series_number;
@@ -405,15 +572,27 @@ function mergeWithExistingSnapshot(kind: "books" | "audiobooks", item: KindItem)
     }
   }
   if (Array.isArray(prev.fields?.curated) && prev.fields.curated.length > 0) {
-    const cur = Array.isArray(next.fields.curated) ? (next.fields.curated as string[]) : [];
-    next.fields.curated = dedupeStrings([...(prev.fields.curated as string[]), ...cur], 8);
+    const cur = Array.isArray(next.fields.curated)
+      ? (next.fields.curated as string[])
+      : [];
+    next.fields.curated = dedupeStrings(
+      [...(prev.fields.curated as string[]), ...cur],
+      8,
+    );
   }
   if (Array.isArray(prev.fields?.awards) && prev.fields.awards.length > 0) {
-    const cur = Array.isArray(next.fields.awards) ? (next.fields.awards as string[]) : [];
-    next.fields.awards = dedupeStrings([...(prev.fields.awards as string[]), ...cur], 6);
+    const cur = Array.isArray(next.fields.awards)
+      ? (next.fields.awards as string[])
+      : [];
+    next.fields.awards = dedupeStrings(
+      [...(prev.fields.awards as string[]), ...cur],
+      6,
+    );
   }
   if (Array.isArray(prev.fields?.genres) && prev.fields.genres.length > 0) {
-    const cur = Array.isArray(next.fields.genres) ? (next.fields.genres as string[]) : [];
+    const cur = Array.isArray(next.fields.genres)
+      ? (next.fields.genres as string[])
+      : [];
     if (cur.length === 0) next.fields.genres = prev.fields.genres;
   }
   if (!next.art && prev.art) next.art = prev.art;
@@ -428,6 +607,23 @@ export function liveSearchCatalog(
 ): KindItem[] {
   const q = query.trim();
   if (!q) return [];
+  if (settings.language === "fr-first") {
+    const french = liveSearchCatalog(
+      kind,
+      q,
+      { ...settings, language: "fr" },
+      limit,
+    );
+    if (french.length >= limit) return french;
+    const other = liveSearchCatalog(
+      kind,
+      q,
+      { ...settings, language: "any" },
+      limit,
+    );
+    const seen = new Set(french.map((i) => i.id));
+    return [...french, ...other.filter((i) => !seen.has(i.id))].slice(0, limit);
+  }
   const raw: NormalizedEntry[] = [];
 
   if (kind === "books") {
@@ -438,7 +634,9 @@ export function liveSearchCatalog(
       raw.push(...searchHardcover("books", q, settings, 12));
     }
     if (settings.enableOpenLibrary) {
-      raw.push(...searchOpenLibrary(q, settings, { limit: Math.min(limit, 24) }));
+      raw.push(
+        ...searchOpenLibrary(q, settings, { limit: Math.min(limit, 24) }),
+      );
     }
     if (settings.enableGutenberg && raw.length < limit) {
       raw.push(...fetchGutendexBooks(settings, q, 10));
@@ -447,6 +645,16 @@ export function liveSearchCatalog(
     if (settings.enableAudibleMetadata) {
       raw.push(...searchAudible(q, settings, { limit: Math.min(limit, 24) }));
     }
+    raw.push(
+      ...fetchAudioRSS("audiocite", settings, q),
+      ...fetchAudioRSS("radiofrance", settings, q),
+    );
+    if (settings.enableAudiobookshelf)
+      raw.push(...fetchAudiobookshelf(settings, q));
+    if (settings.enableAddon) raw.push(...fetchAddon(settings, q));
+    if (settings.enableArchive) raw.push(...fetchArchive(settings, q));
+    if (settings.enableLitteratureAudio)
+      raw.push(...fetchLitteratureAudio(settings, q));
     if (settings.enableLibriVox) {
       raw.push(...searchLibriVox(q, settings, 10));
     }
@@ -455,7 +663,16 @@ export function liveSearchCatalog(
     }
   }
 
-  const items = mergeEntries(raw, settings.language)
+  const items = mergeEntries(
+    kind === "audiobooks" ? prioritizeAudio(raw, settings) : raw,
+    settings.language,
+  )
+    .filter(
+      (e) =>
+        !settings.playableOnly ||
+        !!e.directSources?.length ||
+        !!e.partUrls?.length,
+    )
     .map((e) => mergeWithExistingSnapshot(kind, entryToKindItem(e)))
     .slice(0, limit);
   for (const item of items) {
@@ -477,12 +694,19 @@ export function expandCatalogFacet(
   const raw: NormalizedEntry[] = [];
   const rawVal = value.trim();
   if (!rawVal) return { items: [] };
-  const val = facet === "series" ? canonicalizeSeriesName(rawVal) || rawVal : rawVal;
+  const val =
+    facet === "series" ? canonicalizeSeriesName(rawVal) || rawVal : rawVal;
 
   if (kind === "books") {
     if (facet === "authors") {
       if (settings.enableOpenLibrary) {
-        raw.push(...searchOpenLibrary("", settings, { author: val, limit: 25, page: pageNum }));
+        raw.push(
+          ...searchOpenLibrary("", settings, {
+            author: val,
+            limit: 25,
+            page: pageNum,
+          }),
+        );
       }
       if (pageNum === 1 && settings.enableStandardEbooks) {
         raw.push(...searchStandardEbooks(val, settings, 12));
@@ -492,27 +716,47 @@ export function expandCatalogFacet(
       }
     } else if (facet === "series") {
       if (settings.enableOpenLibrary) {
-        raw.push(...searchOpenLibrary(val, settings, { limit: 25, page: pageNum }));
+        raw.push(
+          ...searchOpenLibrary(val, settings, { limit: 25, page: pageNum }),
+        );
       }
       if (pageNum === 1 && settings.hardcoverToken) {
         raw.push(...searchHardcover("books", val, settings, 15));
       }
     } else if (facet === "genres") {
       if (settings.enableOpenLibrary) {
-        raw.push(...searchOpenLibrary("", settings, { subject: val, limit: 25, page: pageNum }));
+        raw.push(
+          ...searchOpenLibrary("", settings, {
+            subject: val,
+            limit: 25,
+            page: pageNum,
+          }),
+        );
       }
     }
   } else {
     if (facet === "authors") {
       if (settings.enableAudibleMetadata) {
-        raw.push(...searchAudible("", settings, { author: val, limit: 25, page: pageNum }));
+        raw.push(
+          ...searchAudible("", settings, {
+            author: val,
+            limit: 25,
+            page: pageNum,
+          }),
+        );
       }
       if (pageNum === 1 && settings.enableLibriVox) {
         raw.push(...searchLibriVox(val, settings, 12));
       }
     } else if (facet === "narrators") {
       if (settings.enableAudibleMetadata) {
-        raw.push(...searchAudible("", settings, { narrator: val, limit: 25, page: pageNum }));
+        raw.push(
+          ...searchAudible("", settings, {
+            narrator: val,
+            limit: 25,
+            page: pageNum,
+          }),
+        );
       }
     } else if (facet === "series") {
       if (settings.enableAudibleMetadata) {
@@ -520,7 +764,13 @@ export function expandCatalogFacet(
       }
     } else if (facet === "genres") {
       if (settings.enableAudibleMetadata) {
-        raw.push(...searchAudible("", settings, { genre: val, limit: 25, page: pageNum }));
+        raw.push(
+          ...searchAudible("", settings, {
+            genre: val,
+            limit: 25,
+            page: pageNum,
+          }),
+        );
       }
     }
   }
@@ -528,7 +778,10 @@ export function expandCatalogFacet(
   const stripSeriesNoise = (s: string) =>
     normalizeText(canonicalizeSeriesName(s) || s)
       .replace(/^the\s+/, "")
-      .replace(/\s+(?:series|saga|cycle|trilogy|chronicles|quartet|sequence)$/, "")
+      .replace(
+        /\s+(?:series|saga|cycle|trilogy|chronicles|quartet|sequence)$/,
+        "",
+      )
       .trim();
   const valNorm = stripSeriesNoise(val);
 
@@ -536,11 +789,16 @@ export function expandCatalogFacet(
   const prefiltered =
     facet === "series"
       ? raw.filter((e) => {
-          if (isBoxSetOrOmnibus(e.title, e.subtitle, e.series || val)) return false;
+          if (isBoxSetOrOmnibus(e.title, e.subtitle, e.series || val))
+            return false;
           if (isSplitPartEdition(e.title, e.subtitle, kind, true)) return false;
           const sNorm = stripSeriesNoise(e.series || "");
           if (!sNorm || !valNorm) return false;
-          return sNorm === valNorm || sNorm.includes(valNorm) || valNorm.includes(sNorm);
+          return (
+            sNorm === valNorm ||
+            sNorm.includes(valNorm) ||
+            valNorm.includes(sNorm)
+          );
         })
       : raw;
 
@@ -551,18 +809,27 @@ export function expandCatalogFacet(
   }
 
   const merged = mergeEntries(prefiltered, settings.language);
-  const items = merged.map((e) => {
-    const item = mergeWithExistingSnapshot(kind, entryToKindItem(e));
-    if (facet === "series") {
-      item.fields.series = val;
-      item.hints.series = val;
-    } else if (facet === "genres") {
-      const existing = Array.isArray(item.fields.genres) ? (item.fields.genres as string[]) : [];
-      if (!existing.includes(val)) item.fields.genres = [val, ...existing];
-    }
-    storeItemSnapshot(kind, item);
-    return item;
-  });
+  const items = merged
+    .filter(
+      (e) =>
+        !settings.playableOnly ||
+        !!e.directSources?.length ||
+        !!e.partUrls?.length,
+    )
+    .map((e) => {
+      const item = mergeWithExistingSnapshot(kind, entryToKindItem(e));
+      if (facet === "series") {
+        item.fields.series = val;
+        item.hints.series = val;
+      } else if (facet === "genres") {
+        const existing = Array.isArray(item.fields.genres)
+          ? (item.fields.genres as string[])
+          : [];
+        if (!existing.includes(val)) item.fields.genres = [val, ...existing];
+      }
+      storeItemSnapshot(kind, item);
+      return item;
+    });
 
   return {
     items,
@@ -579,7 +846,11 @@ export function reconcileStoredCatalog(
   kind: "books" | "audiobooks",
   freshCatalog: KindItem[],
   settings: PluginSettings,
-): { extraUpserts: KindItem[]; deletes: string[]; suppressedFreshIds: string[] } {
+): {
+  extraUpserts: KindItem[];
+  deletes: string[];
+  suppressedFreshIds: string[];
+} {
   const freshById = new Map<string, KindItem>();
   const seriesClaimedWorks = new Map<string, Set<string>>();
   const seriesClaimedSlots = new Map<string, Set<string>>();
@@ -587,7 +858,8 @@ export function reconcileStoredCatalog(
   const seriesProseCounts = new Map<string, number>();
 
   const registerSeriesClaim = (item: KindItem) => {
-    const rawSeries = typeof item.fields?.series === "string" ? item.fields.series : "";
+    const rawSeries =
+      typeof item.fields?.series === "string" ? item.fields.series : "";
     const canon = canonicalizeSeriesName(rawSeries);
     if (!canon) return;
     const sKey = normalizeText(canon);
@@ -596,7 +868,10 @@ export function reconcileStoredCatalog(
     seriesClaimedWorks.set(sKey, works);
 
     if (item.index && item.index > 0) {
-      const sn = typeof item.fields?.series_number === "string" ? item.fields.series_number : "";
+      const sn =
+        typeof item.fields?.series_number === "string"
+          ? item.fields.series_number
+          : "";
       const slotKey = sn.includes(".") ? `f:${sn}` : `i:${item.index}`;
       const slots = seriesClaimedSlots.get(sKey) || new Set<string>();
       slots.add(slotKey);
@@ -615,7 +890,9 @@ export function reconcileStoredCatalog(
     }
     seriesAuthorCounts.set(sKey, ac);
 
-    const genres = Array.isArray(item.fields?.genres) ? (item.fields.genres as string[]) : [];
+    const genres = Array.isArray(item.fields?.genres)
+      ? (item.fields.genres as string[])
+      : [];
     if (!genres.includes("Comics and graphic novels")) {
       seriesProseCounts.set(sKey, (seriesProseCounts.get(sKey) || 0) + 1);
     }
@@ -668,8 +945,8 @@ export function reconcileStoredCatalog(
     }
   };
 
-  // Collapse duplicate audiobook recordings across fresh + stored items by canonical
-  // work:surname, skipping multi-part split titles and merging narrators (up to 8).
+  // Collapse only positively identified recordings across fresh + stored items.
+  // Different narrators, languages and unknown editions remain separate.
   // Playable copies with parts outrank fresh metadata-only copies, and merged narrators
   // are applied to the keeper whether it is fresh or stored.
   const recordingKeepers: KindItem[] = [];
@@ -680,7 +957,8 @@ export function reconcileStoredCatalog(
       /[\(\[][^()\[\]]*(?:version\s*\d+|dramatic\s+reading|dramati[sz]|abridged|full\s+cast|multi-?cast|solo\s+reading)[^()\[\]]*[\)\]]/i;
     const hasPlayableParts = (item: KindItem): boolean =>
       (Array.isArray(item.hints?.parts) && item.hints.parts.length > 0) ||
-      (Array.isArray(item.hints?.directSources) && item.hints.directSources.length > 0);
+      (Array.isArray(item.hints?.directSources) &&
+        item.hints.directSources.length > 0);
     const authorsOf = (item: KindItem): string[] =>
       Array.isArray(item.fields?.authors)
         ? (item.fields.authors as Array<{ name?: string } | string>).map((a) =>
@@ -693,7 +971,10 @@ export function reconcileStoredCatalog(
       const surname = extractSurname(authorsOf(item)[0] || "");
       const work = canonicalWorkTitle(title);
       if (!surname || !work) return "";
-      return `${work}:${surname}`;
+      return recordingIdentity({
+        ...item.hints,
+        sourceId: item.hints?.sourceId || item.id,
+      });
     };
 
     type GroupMember = { item: KindItem; fresh: boolean };
@@ -731,7 +1012,9 @@ export function reconcileStoredCatalog(
 
       const names = new Map<string, PersonCredit>();
       const collectNarrators = (item: KindItem) => {
-        const fieldList = Array.isArray(item.fields?.narrators) ? item.fields.narrators : [];
+        const fieldList = Array.isArray(item.fields?.narrators)
+          ? item.fields.narrators
+          : [];
         const rawList: unknown[] =
           fieldList.length > 0
             ? fieldList
@@ -759,7 +1042,8 @@ export function reconcileStoredCatalog(
       const before = names.size;
       for (const m of members) {
         if (m === keeper) continue;
-        if (hasPlayableParts(m.item) && !hasPlayableParts(keeper.item)) continue;
+        if (hasPlayableParts(m.item) && !hasPlayableParts(keeper.item))
+          continue;
         collectNarrators(m.item);
         if (m.fresh) {
           suppressedFreshIds.add(m.item.id);
@@ -822,9 +1106,10 @@ export function reconcileStoredCatalog(
     }
 
     // Check series-level deduplication against fresh canonical catalog + earlier kept stored items
-    const rawSeries = typeof item.fields?.series === "string" ? item.fields.series : "";
+    const rawSeries =
+      typeof item.fields?.series === "string" ? item.fields.series : "";
     const canonSeries = canonicalizeSeriesName(rawSeries);
-    if (canonSeries) {
+    if (canonSeries && kind === "books") {
       const sKey = normalizeText(canonSeries);
       const workKey = canonicalWorkTitle(item.title);
       const works = seriesClaimedWorks.get(sKey);
@@ -834,7 +1119,10 @@ export function reconcileStoredCatalog(
       }
 
       if (item.index && item.index > 0) {
-        const sn = typeof item.fields?.series_number === "string" ? item.fields.series_number : "";
+        const sn =
+          typeof item.fields?.series_number === "string"
+            ? item.fields.series_number
+            : "";
         const slotKey = sn.includes(".") ? `f:${sn}` : `i:${item.index}`;
         const slots = seriesClaimedSlots.get(sKey);
         if (slots && slots.has(slotKey)) {
@@ -844,12 +1132,15 @@ export function reconcileStoredCatalog(
       }
 
       // Drop comics spinoffs (or comic "Vol. N" spinoffs) mixed into prose novel series
-      const genres = Array.isArray(item.fields?.genres) ? (item.fields.genres as string[]) : [];
+      const genres = Array.isArray(item.fields?.genres)
+        ? (item.fields.genres as string[])
+        : [];
       if (
         kind === "books" &&
         (seriesProseCounts.get(sKey) || 0) >= 2 &&
         !item.index &&
-        (genres.includes("Comics and graphic novels") || /\bvol\.?\s*\d+\b/i.test(item.title))
+        (genres.includes("Comics and graphic novels") ||
+          /\bvol\.?\s*\d+\b/i.test(item.title))
       ) {
         markDelete(item.id);
         continue;
@@ -859,8 +1150,8 @@ export function reconcileStoredCatalog(
       const domAuthor = dominantAuthorBySeries.get(sKey);
       if (domAuthor && !item.index) {
         const auths = Array.isArray(item.fields?.authors)
-          ? (item.fields.authors as Array<{ name?: string } | string>).map((a) =>
-              typeof a === "string" ? a : a?.name || "",
+          ? (item.fields.authors as Array<{ name?: string } | string>).map(
+              (a) => (typeof a === "string" ? a : a?.name || ""),
             )
           : item.hints?.authors || [];
         const surnames = auths.map((a) => extractSurname(a)).filter(Boolean);
@@ -882,7 +1173,9 @@ export function reconcileStoredCatalog(
       item.id.startsWith("lv-") &&
       hydratedLibriVoxCount < 45
     ) {
-      const existingParts = Array.isArray(item.hints?.parts) ? item.hints.parts : [];
+      const existingParts = Array.isArray(item.hints?.parts)
+        ? item.hints.parts
+        : [];
       const missingPartSize =
         existingParts.length === 0 ||
         existingParts.some((p) => !p.size || p.size <= 0 || !p.mime);
@@ -892,7 +1185,9 @@ export function reconcileStoredCatalog(
         if (hydrated?.parts && hydrated.parts.length > 0) {
           const rebuilt = entryToKindItem(hydrated);
           if (item.fields?.series && !rebuilt.fields.series) {
-            rebuilt.fields.series = canonicalizeSeriesName(String(item.fields.series));
+            rebuilt.fields.series = canonicalizeSeriesName(
+              String(item.fields.series),
+            );
             rebuilt.hints.series = String(rebuilt.fields.series || "");
             if (item.index) rebuilt.index = item.index;
             if (item.fields.series_number) {
@@ -900,7 +1195,10 @@ export function reconcileStoredCatalog(
               rebuilt.hints.seriesNumber = String(item.fields.series_number);
             }
           }
-          if (Array.isArray(item.fields?.curated) && item.fields.curated.length > 0) {
+          if (
+            Array.isArray(item.fields?.curated) &&
+            item.fields.curated.length > 0
+          ) {
             const cur = Array.isArray(rebuilt.fields.curated)
               ? (rebuilt.fields.curated as string[])
               : [];
@@ -909,7 +1207,10 @@ export function reconcileStoredCatalog(
               8,
             );
           }
-          if (Array.isArray(item.fields?.narrators) && item.fields.narrators.length > 0) {
+          if (
+            Array.isArray(item.fields?.narrators) &&
+            item.fields.narrators.length > 0
+          ) {
             const existingNarrs = item.fields.narrators as PersonCredit[];
             const rebuiltNarrs = Array.isArray(rebuilt.fields.narrators)
               ? (rebuilt.fields.narrators as PersonCredit[])
@@ -943,7 +1244,10 @@ export function reconcileStoredCatalog(
 
   // Respect Ether's 50% delete guard safely (cap at 45% of stored count)
   const maxSafeDeletes = Math.max(0, Math.floor(stored.length * 0.45));
-  const safeDeletes = deletes.length > maxSafeDeletes ? deletes.slice(0, maxSafeDeletes) : deletes;
+  const safeDeletes =
+    deletes.length > maxSafeDeletes
+      ? deletes.slice(0, maxSafeDeletes)
+      : deletes;
 
   return {
     extraUpserts,
@@ -969,7 +1273,9 @@ export function getItemDetail(
       if (extra?.summary) {
         snap.summary = extra.summary;
         if (extra.genres && extra.genres.length > 0) {
-          const cur = Array.isArray(snap.fields.genres) ? (snap.fields.genres as string[]) : [];
+          const cur = Array.isArray(snap.fields.genres)
+            ? (snap.fields.genres as string[])
+            : [];
           snap.fields.genres = dedupeStrings([...cur, ...extra.genres], 6);
         }
         storeItemSnapshot(kind, snap);
@@ -978,6 +1284,22 @@ export function getItemDetail(
     return snap;
   }
 
+  if (kind === "audiobooks" && id.startsWith("la-")) {
+    const entry = fetchLitteratureById(id, settings);
+    if (entry) {
+      const item = entryToKindItem(entry);
+      storeItemSnapshot(kind, item);
+      return item;
+    }
+  }
+  if (kind === "audiobooks" && id.startsWith("ia-")) {
+    const entry = fetchArchiveById(id.slice(3), settings);
+    if (entry) {
+      const item = entryToKindItem(entry);
+      storeItemSnapshot(kind, item);
+      return item;
+    }
+  }
   // Fallback live fetch by known ID prefix
   if (kind === "audiobooks" && id.startsWith("aud-")) {
     const entry = fetchAudibleByAsin(id, settings);

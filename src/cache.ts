@@ -45,10 +45,17 @@ export function readSettings(): PluginSettings {
   const boolVal = (k: string, def: boolean): boolean =>
     typeof raw[k] === "boolean" ? (raw[k] as boolean) : def;
   const strVal = (k: string, def: string): string =>
-    typeof raw[k] === "string" && (raw[k] as string).trim() ? (raw[k] as string).trim() : def;
+    typeof raw[k] === "string" && (raw[k] as string).trim()
+      ? (raw[k] as string).trim()
+      : def;
 
   const requestedLanguage = strVal("language", "en");
-  const lang = requestedLanguage === "fr" || requestedLanguage === "any" ? requestedLanguage : "en";
+  const lang =
+    requestedLanguage === "fr" ||
+    requestedLanguage === "fr-first" ||
+    requestedLanguage === "any"
+      ? requestedLanguage
+      : "en";
   const sizeRaw = strVal("catalog_size", "standard");
   const catalogSize =
     sizeRaw === "compact" || sizeRaw === "large" ? sizeRaw : "standard";
@@ -59,14 +66,32 @@ export function readSettings(): PluginSettings {
     enableAudibleMetadata: boolVal("enable_audible_metadata", true),
     enableStandardEbooks: boolVal("enable_standard_ebooks", true),
     enableLibriVox: boolVal("enable_librivox", true),
+    enableLitteratureAudio: boolVal("enable_litteratureaudio", false),
+    enableArchive: boolVal("enable_archive", false),
+    enableAudiocite: boolVal("enable_audiocite", false),
+    enableRadioFrance: boolVal("enable_radiofrance", false),
+    radioFranceFeed: strVal("radiofrance_feed", ""),
+    enableAudiobookshelf: boolVal("enable_audiobookshelf", false),
+    audiobookshelfUrl: strVal("audiobookshelf_url", ""),
+    audiobookshelfLibrary: strVal("audiobookshelf_library", ""),
+    enableAddon: boolVal("enable_audiobook_addon", false),
+    addonManifestUrl: strVal("audiobook_addon_url", ""),
     enableGutenberg: boolVal("enable_gutenberg", false),
     language: lang,
+    sourcePriority: strVal(
+      "source_priority",
+      "litteratureaudio,audiocite,librivox,archive,audiobookshelf,radiofrance,addon,audible,hardcover",
+    ),
+    playableOnly: boolVal("playable_only", false),
     catalogSize,
     ebookCategories: strVal("ebook_categories", "7000,7020"),
     audiobookCategories: strVal("audiobook_categories", "3030"),
     preferUnabridged: boolVal("prefer_unabridged", true),
     preferCached: boolVal("prefer_cached", true),
-    contactEmail: typeof raw["contact_email"] === "string" ? (raw["contact_email"] as string).trim() : "",
+    contactEmail:
+      typeof raw["contact_email"] === "string"
+        ? (raw["contact_email"] as string).trim()
+        : "",
   };
 }
 
@@ -157,11 +182,17 @@ export function setCooldown(provider: string, seconds: number): void {
   kvPutJson(KV_PREFIX_COOLDOWN + provider, until, Math.max(15, seconds) + 10);
 }
 
-export function storeItemSnapshot(kind: "books" | "audiobooks", item: KindItem): void {
+export function storeItemSnapshot(
+  kind: "books" | "audiobooks",
+  item: KindItem,
+): void {
   kvPutJson(`${KV_PREFIX_ITEM}${kind}:${item.id}`, item, 7 * 24 * 3600);
 }
 
-export function loadItemSnapshot(kind: "books" | "audiobooks", id: string): KindItem | null {
+export function loadItemSnapshot(
+  kind: "books" | "audiobooks",
+  id: string,
+): KindItem | null {
   return kvGetJson<KindItem>(`${KV_PREFIX_ITEM}${kind}:${id}`);
 }
 
@@ -173,7 +204,11 @@ export function loadSyncStats(): SyncStats | null {
   return kvGetJson<SyncStats>(KV_KEY_STATS);
 }
 
-export function storePreparedSources(key: string, value: unknown, ttlSec = 1800): void {
+export function storePreparedSources(
+  key: string,
+  value: unknown,
+  ttlSec = 1800,
+): void {
   kvPutJson(KV_KEY_PENDING_RESOLVE + key, value, ttlSec);
 }
 
@@ -214,7 +249,8 @@ export function fetchText(
   }
   const headers: Record<string, string> = {
     "User-Agent": buildUserAgent(opts?.settings),
-    Accept: "application/json, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5",
+    Accept:
+      "application/json, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5",
     ...(opts?.headers || {}),
   };
   let resp: EtherHttpResponse;
@@ -227,12 +263,23 @@ export function fetchText(
     });
   } catch (err) {
     rethrowIfHostFault(err);
-    ether.log(`http.fetch error (${provider || "http"}) ${url}: ${String(err)}`);
+    ether.log(
+      `http.fetch error (${provider || "http"}) ${url}: ${String(err)}`,
+    );
     return null;
   }
   if (resp.status === 429) {
-    const retryAfter = parseInt(resp.headers?.["retry-after"] || resp.headers?.["Retry-After"] || "60", 10);
-    if (provider) setCooldown(provider, Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 600) : 60);
+    const retryAfter = parseInt(
+      resp.headers?.["retry-after"] || resp.headers?.["Retry-After"] || "60",
+      10,
+    );
+    if (provider)
+      setCooldown(
+        provider,
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter, 600)
+          : 60,
+      );
     return resp;
   }
   if (resp.status >= 500 && provider) {
