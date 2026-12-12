@@ -1,3 +1,11 @@
+import {
+  AUDIOCITE_FEED,
+  radioFranceFeed,
+  parseAudioRSS,
+} from "./providers/rssaudio.ts";
+import { testAudiobookshelf } from "./providers/audiobookshelf.ts";
+import { fetchAddonManifest } from "./providers/addon.ts";
+import { LITTERATURE_API } from "./providers/litteratureaudio.ts";
 import { audibleApi } from "./providers/audible.ts";
 // Console Status page ViewSpec (/ether/view/status) and owner actions.
 // Every user-visible string in the ViewSpec uses a $t: key or {$: ...} data ref.
@@ -15,10 +23,55 @@ export function buildStatusView(settings: PluginSettings): {
   const booksCount = stats?.booksCount ?? 0;
   const audiobooksCount = stats?.audiobooksCount ?? 0;
   const lastSync = stats?.lastSyncAt
-    ? new Date(stats.lastSyncAt * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC"
+    ? new Date(stats.lastSyncAt * 1000)
+        .toISOString()
+        .replace("T", " ")
+        .slice(0, 16) + " UTC"
     : "Pending first sync";
 
   const sourceRows = [
+    {
+      id: "audiocite",
+      name: "Audiocité",
+      library: "Audiobooks",
+      state: settings.enableAudiocite ? "Enabled" : "Disabled",
+      notes: `${stats?.sources?.audiocite?.count || 0} titles synced`,
+    },
+    {
+      id: "radiofrance",
+      name: "Radio France",
+      library: "Audiobooks",
+      state: settings.enableRadioFrance ? "Enabled" : "Disabled",
+      notes: `${stats?.sources?.radiofrance?.count || 0} episodes synced`,
+    },
+    {
+      id: "audiobookshelf",
+      name: "Audiobookshelf",
+      library: "Audiobooks",
+      state: settings.enableAudiobookshelf ? "Enabled" : "Disabled",
+      notes: `${stats?.sources?.audiobookshelf?.count || 0} titles synced`,
+    },
+    {
+      id: "addon",
+      name: "Audiobook addon",
+      library: "Audiobooks",
+      state: settings.enableAddon ? "Enabled" : "Disabled",
+      notes: `${stats?.sources?.addon?.count || 0} titles synced`,
+    },
+    {
+      id: "litteratureaudio",
+      name: "Littérature Audio",
+      library: "Audiobooks",
+      state: settings.enableLitteratureAudio ? "Enabled" : "Disabled",
+      notes: `${stats?.sources?.litteratureaudio?.count || 0} titles synced`,
+    },
+    {
+      id: "archive",
+      name: "Internet Archive / LibriVox",
+      library: "Audiobooks",
+      state: settings.enableArchive ? "Enabled" : "Disabled",
+      notes: `${stats?.sources?.archive?.count || 0} titles synced`,
+    },
     {
       id: "openlibrary",
       name: "Open Library",
@@ -138,10 +191,13 @@ export function runCatalogConnectivityTest(settings: PluginSettings): {
   const checks: Array<{ source: string; ok: boolean; note: string }> = [];
 
   if (settings.enableOpenLibrary) {
-    const r = fetchText("https://openlibrary.org/trending/weekly.json?limit=1", {
-      provider: "openlibrary",
-      settings,
-    });
+    const r = fetchText(
+      "https://openlibrary.org/trending/weekly.json?limit=1",
+      {
+        provider: "openlibrary",
+        settings,
+      },
+    );
     checks.push({
       source: "Open Library",
       ok: Boolean(r && r.status >= 200 && r.status < 300),
@@ -174,12 +230,78 @@ export function runCatalogConnectivityTest(settings: PluginSettings): {
   }
 
   if (settings.enableLibriVox) {
-    const r = fetchText("https://librivox.org/api/feed/audiobooks/?format=json&limit=1", {
-      provider: "librivox",
+    const r = fetchText(
+      "https://librivox.org/api/feed/audiobooks/?format=json&limit=1",
+      {
+        provider: "librivox",
+        settings,
+      },
+    );
+    checks.push({
+      source: "LibriVox",
+      ok: Boolean(r && r.status >= 200 && r.status < 300),
+      note: r ? `HTTP ${r.status}` : "Unreachable",
+    });
+  }
+
+  for (const source of ["audiocite", "radiofrance"] as const) {
+    if (
+      source === "audiocite"
+        ? !settings.enableAudiocite
+        : !settings.enableRadioFrance
+    )
+      continue;
+    const url =
+      source === "audiocite" ? AUDIOCITE_FEED : radioFranceFeed(settings);
+    const r = url ? fetchText(url, { provider: source, settings }) : null;
+    const ok =
+      r?.status === 200 &&
+      parseAudioRSS(r.body, source, { ...settings, language: "any" }).length >
+        0;
+    checks.push({
+      source,
+      ok,
+      note: r
+        ? `HTTP ${r.status}; ${ok ? "audio RSS" : "no supported audio enclosure"}`
+        : "Feed not accessible or invalid",
+    });
+  }
+  if (settings.enableAudiobookshelf) {
+    const ok = testAudiobookshelf(settings);
+    checks.push({
+      source: "Audiobookshelf",
+      ok,
+      note: ok ? "Library accessible" : "Library not accessible",
+    });
+  }
+  if (settings.enableAddon) {
+    const manifest = fetchAddonManifest(settings);
+    checks.push({
+      source: "Audiobook addon",
+      ok: Boolean(
+        manifest?.id && manifest.catalogs?.some((c) => c.type === "audiobook"),
+      ),
+      note: manifest?.id || "Invalid or unreachable manifest",
+    });
+  }
+  if (settings.enableArchive) {
+    const r = fetchText(
+      "https://archive.org/advancedsearch.php?q=collection:librivoxaudio&output=json&rows=1",
+      { provider: "archive", settings },
+    );
+    checks.push({
+      source: "Internet Archive",
+      ok: Boolean(r && r.status >= 200 && r.status < 300),
+      note: r ? `HTTP ${r.status}` : "Unreachable",
+    });
+  }
+  if (settings.enableLitteratureAudio) {
+    const r = fetchText(`${LITTERATURE_API}/posts?per_page=1`, {
+      provider: "litteratureaudio",
       settings,
     });
     checks.push({
-      source: "LibriVox",
+      source: "Littérature Audio",
       ok: Boolean(r && r.status >= 200 && r.status < 300),
       note: r ? `HTTP ${r.status}` : "Unreachable",
     });
@@ -190,11 +312,15 @@ export function runCatalogConnectivityTest(settings: PluginSettings): {
     checks.push({ source: "Hardcover", ok: hc.ok, note: hc.note });
   }
 
-  const anyOk = checks.length === 0 || checks.some((c) => c.ok);
+  const anyOk = checks.length === 0 || checks.every((c) => c.ok);
   return { ok: anyOk, checks };
 }
 
-export function handleClearCacheAction(): { ok: boolean; cleared: number; message: string } {
+export function handleClearCacheAction(): {
+  ok: boolean;
+  cleared: number;
+  message: string;
+} {
   const cleared = clearMetadataCache();
   return {
     ok: true,

@@ -1,6 +1,6 @@
 {
   "id": "ether.books",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Books and audiobooks",
   "description": "Adds Books and Audiobooks libraries powered by Open Library, Hardcover, Audible catalog metadata, Standard Ebooks and LibriVox, with free public-domain reading and listening plus release matching through configured sources.",
   "ether": {
@@ -24,10 +24,14 @@
         "archive.org",
         "*.archive.org",
         "gutendex.com",
-        "www.gutenberg.org"
+        "www.gutenberg.org",
+        "www.litteratureaudio.com",
+        "feeds2.feedburner.com", "www.audiocite.net", "audiocite.net", "*.audiocite.net",
+        "radiofrance-podcast.net", "*.radiofrance-podcast.net", "*.radiofrance.fr",
+        "operator"
       ],
       "sources": "search",
-      "secrets": ["hardcover_token"]
+      "secrets": ["hardcover_token", "audiobook_addon_token", "audiobookshelf_token"]
     },
     "runtime": {
       "kind": "hosted",
@@ -598,6 +602,7 @@
           ],
           "fields": [
             { "key": "authors", "type": "people", "label": "$t:field.authors", "indexed": true },
+            { "key": "availability", "type": "enum", "label": "$t:field.availability", "indexed": true, "enum": ["Direct audio", "Indexer required"] },
             { "key": "narrators", "type": "people", "label": "$t:field.narrators", "indexed": true },
             { "key": "series", "type": "string", "label": "$t:field.series", "indexed": true },
             { "key": "series_number", "type": "string", "label": "$t:field.series_number" },
@@ -625,7 +630,7 @@
               "type": "enum",
               "label": "$t:field.source",
               "indexed": true,
-              "enum": ["Hardcover", "Audible", "LibriVox", "Open Library"]
+              "enum": ["Hardcover", "Audible", "LibriVox", "Open Library", "Littérature Audio", "Internet Archive", "Audiobook addon", "Audiobookshelf", "Audiocité", "Radio France"]
             },
             { "key": "publisher", "type": "string", "label": "$t:field.publisher" },
             { "key": "asin", "type": "string", "label": "$t:field.asin", "indexed": true },
@@ -638,6 +643,7 @@
             "facets": [
               "authors",
               "narrators",
+              "availability",
               "series",
               "genres",
               "awards",

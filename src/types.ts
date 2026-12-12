@@ -279,9 +279,21 @@ export interface KindMatchResponse {
   matches: KindMatchScore[];
 }
 
-export type BookSource = "hardcover" | "openlibrary" | "standard-ebooks" | "gutenberg";
-export type AudiobookSource = "hardcover" | "audible" | "librivox" | "openlibrary";
-export type LengthBucket = "Under 6 hours" | "6 to 12 hours" | "12 to 20 hours" | "Over 20 hours";
+export type BookSource =
+  "hardcover" | "openlibrary" | "standard-ebooks" | "gutenberg";
+export type AudiobookSource =
+  | "hardcover"
+  | "audible"
+  | "librivox"
+  | "openlibrary"
+  | "litteratureaudio"
+  | "archive"
+  | "addon"
+  | "audiobookshelf"
+  | "audiocite"
+  | "radiofrance";
+export type LengthBucket =
+  "Under 6 hours" | "6 to 12 hours" | "12 to 20 hours" | "Over 20 hours";
 
 export interface NormalizedEntry {
   kind: "books" | "audiobooks";
@@ -324,8 +336,20 @@ export interface PluginSettings {
   enableAudibleMetadata: boolean;
   enableStandardEbooks: boolean;
   enableLibriVox: boolean;
+  enableLitteratureAudio: boolean;
+  enableArchive: boolean;
+  enableAudiocite: boolean;
+  enableRadioFrance: boolean;
+  radioFranceFeed: string;
+  enableAudiobookshelf: boolean;
+  audiobookshelfUrl: string;
+  audiobookshelfLibrary: string;
+  enableAddon: boolean;
+  addonManifestUrl: string;
   enableGutenberg: boolean;
-  language: "en" | "fr" | "any";
+  language: "en" | "fr" | "fr-first" | "any";
+  playableOnly: boolean;
+  sourcePriority: string;
   catalogSize: "compact" | "standard" | "large";
   ebookCategories: string;
   audiobookCategories: string;

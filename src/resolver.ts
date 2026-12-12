@@ -3,7 +3,18 @@
 // uses Ether's configured indexers + debrid + release_files inspection for all
 // other editions with strict W186 #659 explicit file/fileIndex/fileHint targeting.
 
-import { loadPartUrls, loadPreparedSources, storePreparedSources } from "./cache.ts";
+import {
+  loadPartUrls,
+  loadPreparedSources,
+  storePreparedSources,
+} from "./cache.ts";
+import {
+  absMediaHeaders,
+  fetchAudiobookshelfById,
+} from "./providers/audiobookshelf.ts";
+import { addonMediaHeaders } from "./providers/addon.ts";
+import { fetchArchiveById } from "./providers/archive.ts";
+import { fetchLitteratureById } from "./providers/litteratureaudio.ts";
 import { fetchLibriVoxById } from "./providers/librivox.ts";
 import {
   buildSearchQueries,
@@ -65,10 +76,16 @@ function isUsenetCandidateAlive(
   } catch (err) {
     rethrowIfHostFault(err);
     const msg = String((err as { message?: unknown })?.message ?? err);
-    if (/rate_limit|429|invalid|unknown|unsupported|unavailable|background/i.test(msg)) {
+    if (
+      /rate_limit|429|invalid|unknown|unsupported|unavailable|background/i.test(
+        msg,
+      )
+    ) {
       state.disabled = true;
     }
-    ether.log(`usenet_check skipped for "${cand.title || cand.nzbUrl}": ${msg}`);
+    ether.log(
+      `usenet_check skipped for "${cand.title || cand.nzbUrl}": ${msg}`,
+    );
     return true;
   }
 }
@@ -114,9 +131,30 @@ function resolveDirectSources(
     }
   }
 
+  if (
+    (!partUrls || partUrls.length === 0) &&
+    hints.source === "audiobookshelf"
+  ) {
+    partUrls = fetchAudiobookshelfById(item.id, settings)?.partUrls || null;
+  }
+  if (
+    (!partUrls || partUrls.length === 0) &&
+    hints.source === "litteratureaudio"
+  ) {
+    partUrls = fetchLitteratureById(item.id, settings)?.partUrls || null;
+  }
+  if (
+    (!partUrls || partUrls.length === 0) &&
+    hints.source === "archive" &&
+    item.id.startsWith("ia-")
+  ) {
+    partUrls = fetchArchiveById(item.id.slice(3), settings)?.partUrls || null;
+  }
   if (Array.isArray(partUrls) && partUrls.length > 0) {
     const idx =
-      partIndex !== undefined ? Math.max(0, Math.min(partIndex, partUrls.length - 1)) : 0;
+      partIndex !== undefined
+        ? Math.max(0, Math.min(partIndex, partUrls.length - 1))
+        : 0;
     const url = partUrls[idx];
     const partMeta = hints.parts?.[idx];
     if (url) {
@@ -153,7 +191,9 @@ function resolveDirectSources(
   return [];
 }
 
-function safeResolveSources(query: Parameters<typeof ether.sources.resolve>[0]): SourceCandidate[] {
+function safeResolveSources(
+  query: Parameters<typeof ether.sources.resolve>[0],
+): SourceCandidate[] {
   try {
     const resp = ether.sources.resolve(query);
     return Array.isArray(resp?.candidates) ? resp.candidates : [];
@@ -173,7 +213,8 @@ function inspectCandidateToPlayable(
 ): PlayableSource | null {
   const meta = extractTargetMeta(item);
   const files = filesOverride ?? cand.files ?? [];
-  const selected = files.length > 0 ? selectReleaseFiles(item, files, partIndex) : null;
+  const selected =
+    files.length > 0 ? selectReleaseFiles(item, files, partIndex) : null;
 
   // If release_files returned a real file list with NO matching book/audio file (and not an archive), skip this candidate!
   if (files.length > 0 && !selected) {
@@ -228,7 +269,8 @@ function inspectCandidateToPlayable(
   const refHash = fnv1aHex(candidateRefOf(cand, rankIndex));
   const resolvedMime =
     selected?.isArchive && meta.kind === "audiobooks"
-      ? /\bmp3\b/i.test(cand.title || "") && !/\bm4[ab]\b/i.test(cand.title || "")
+      ? /\bmp3\b/i.test(cand.title || "") &&
+        !/\bm4[ab]\b/i.test(cand.title || "")
         ? "audio/mpeg"
         : selected.mime
       : selected?.mime || fallbackMime;
@@ -265,10 +307,42 @@ export function resolveKindItem(
     return { sources: [] };
   }
 
+  if (
+    item.hints?.source === "litteratureaudio" &&
+    !settings.enableLitteratureAudio
+  )
+    return { sources: [] };
+
+  if (item.hints?.source === "archive" && !settings.enableArchive)
+    return { sources: [] };
+
+  if (item.hints?.source === "audiocite" && !settings.enableAudiocite)
+    return { sources: [] };
+  if (item.hints?.source === "radiofrance" && !settings.enableRadioFrance)
+    return { sources: [] };
+  if (item.hints?.source === "audiobookshelf" && !settings.enableAudiobookshelf)
+    return { sources: [] };
+  if (item.hints?.source === "addon" && !settings.enableAddon)
+    return { sources: [] };
+
   // 1. Direct public-domain sources resolve instantaneously.
   const direct = resolveDirectSources(item, settings, req.partIndex);
   if (direct.length > 0) {
-    return { sources: direct, ttlSec: 6 * 3600 };
+    return {
+      sources:
+        item.hints?.source === "addon"
+          ? direct.map((s) => ({
+              ...s,
+              headers: addonMediaHeaders(s.url || "", settings),
+            }))
+          : item.hints?.source === "audiobookshelf"
+            ? direct.map((s) => ({
+                ...s,
+                headers: absMediaHeaders(s.url || "", settings),
+              }))
+            : direct,
+      ttlSec: 6 * 3600,
+    };
   }
 
   // 2. Check prepared cache (populated by /ether/job/prepare or previous resolve).
@@ -306,7 +380,9 @@ export function resolveKindItem(
   const elapsed = () => Date.now() - startedAt;
   const meta = extractTargetMeta(item);
   const category =
-    meta.kind === "audiobooks" ? settings.audiobookCategories : settings.ebookCategories;
+    meta.kind === "audiobooks"
+      ? settings.audiobookCategories
+      : settings.ebookCategories;
   const queries = buildSearchQueries(item);
 
   // 3. Search configured Ether indexers (stay tight within the 5s /resolve deadline)
@@ -340,7 +416,9 @@ export function resolveKindItem(
       infoHashes: hashes,
     });
     const cachedSet = new Set(
-      checked.filter((c) => c.cached && c.infoHash).map((c) => c.infoHash!.toLowerCase()),
+      checked
+        .filter((c) => c.cached && c.infoHash)
+        .map((c) => c.infoHash!.toLowerCase()),
     );
     for (const c of allCandidates) {
       if (c.infoHash && cachedSet.has(c.infoHash.toLowerCase())) {
@@ -367,15 +445,21 @@ export function resolveKindItem(
 
   for (let i = 0; i < top.length && sources.length < 3; i++) {
     const cand = top[i];
-    const canInspect = Boolean(cand.cached || cand.nzbUrl || cand.infoHash || cand.magnet);
+    const canInspect = Boolean(
+      cand.cached || cand.nzbUrl || cand.infoHash || cand.magnet,
+    );
     const hasInlineFiles = Array.isArray(cand.files) && cand.files.length > 0;
-    const needsUsenetCheck = isUsenetOnlyCandidate(cand) && !usenetState.disabled && usenetState.used < MAX_USENET_CHECKS;
+    const needsUsenetCheck =
+      isUsenetOnlyCandidate(cand) &&
+      !usenetState.disabled &&
+      usenetState.used < MAX_USENET_CHECKS;
 
     // Never emit a guessed filename when release_files hasn't run yet and budget is tight;
     // hand off cleanly to /ether/job/prepare so usenet_check + exact file/fileIndex complete.
     if (
       elapsed() > SOFT_RESOLVE_BUDGET_MS ||
-      ((canInspect && !hasInlineFiles || needsUsenetCheck) && elapsed() > SOFT_RESOLVE_BUDGET_MS - 300)
+      (((canInspect && !hasInlineFiles) || needsUsenetCheck) &&
+        elapsed() > SOFT_RESOLVE_BUDGET_MS - 300)
     ) {
       if (sources.length === 0) {
         const jobInput: PreparedJobInput = {
@@ -399,7 +483,9 @@ export function resolveKindItem(
       continue;
     }
 
-    let inspectedFiles: ReleaseFile[] | undefined = hasInlineFiles ? cand.files : undefined;
+    let inspectedFiles: ReleaseFile[] | undefined = hasInlineFiles
+      ? cand.files
+      : undefined;
     if (canInspect && !hasInlineFiles) {
       const rf = safeResolveSources({
         kind: "release_files",
@@ -407,12 +493,22 @@ export function resolveKindItem(
         magnet: cand.magnet,
         candidate: cand,
       });
-      if (rf.length > 0 && Array.isArray(rf[0].files) && rf[0].files.length > 0) {
+      if (
+        rf.length > 0 &&
+        Array.isArray(rf[0].files) &&
+        rf[0].files.length > 0
+      ) {
         inspectedFiles = rf[0].files;
       }
     }
 
-    const playable = inspectCandidateToPlayable(item, cand, i, req.partIndex, inspectedFiles);
+    const playable = inspectCandidateToPlayable(
+      item,
+      cand,
+      i,
+      req.partIndex,
+      inspectedFiles,
+    );
     if (playable) {
       sources.push(playable);
     }
@@ -429,20 +525,27 @@ export function runPrepareJob(
   settings: PluginSettings,
 ): { ok: boolean; prepared: number } {
   const item = body.item as KindItem | undefined;
-  const partIndex = typeof body.partIndex === "number" ? body.partIndex : undefined;
+  const partIndex =
+    typeof body.partIndex === "number" ? body.partIndex : undefined;
 
   let jobInput: PreparedJobInput | null = null;
   if (item?.id) {
-    jobInput = loadPreparedSources<PreparedJobInput>(pendingJobKey(item, partIndex));
+    jobInput = loadPreparedSources<PreparedJobInput>(
+      pendingJobKey(item, partIndex),
+    );
   }
   if (!jobInput && item?.id) {
     // Run full indexer search + file inspection inside the generous job budget
     const meta = extractTargetMeta(item);
     const category =
-      meta.kind === "audiobooks" ? settings.audiobookCategories : settings.ebookCategories;
+      meta.kind === "audiobooks"
+        ? settings.audiobookCategories
+        : settings.ebookCategories;
     const found: SourceCandidate[] = [];
     for (const q of buildSearchQueries(item)) {
-      found.push(...safeResolveSources({ kind: "indexer_search", query: q, category }));
+      found.push(
+        ...safeResolveSources({ kind: "indexer_search", query: q, category }),
+      );
     }
     const deduped = dedupeCandidates(found);
     const scored = deduped
@@ -462,7 +565,10 @@ export function runPrepareJob(
   const sources: PlayableSource[] = [];
   for (let i = 0; i < jobInput.candidates.length && sources.length < 5; i++) {
     const cand = jobInput.candidates[i];
-    if (isUsenetOnlyCandidate(cand) && !isUsenetCandidateAlive(cand, usenetState)) {
+    if (
+      isUsenetOnlyCandidate(cand) &&
+      !isUsenetCandidateAlive(cand, usenetState)
+    ) {
       continue;
     }
     const rf = safeResolveSources({
@@ -471,7 +577,8 @@ export function runPrepareJob(
       magnet: cand.magnet,
       candidate: cand,
     });
-    const files = rf.length > 0 && Array.isArray(rf[0].files) ? rf[0].files : undefined;
+    const files =
+      rf.length > 0 && Array.isArray(rf[0].files) ? rf[0].files : undefined;
     const playable = inspectCandidateToPlayable(
       jobInput.item,
       cand,
@@ -482,7 +589,11 @@ export function runPrepareJob(
     if (playable) sources.push(playable);
   }
 
-  storePreparedSources(preparedCacheKey(jobInput.item, jobInput.partIndex), sources, 1800);
+  storePreparedSources(
+    preparedCacheKey(jobInput.item, jobInput.partIndex),
+    sources,
+    1800,
+  );
   return { ok: true, prepared: sources.length };
 }
 

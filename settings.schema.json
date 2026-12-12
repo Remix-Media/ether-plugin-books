@@ -1,118 +1,218 @@
 {
   "fields": [
     {
-      "key": "catalogs",
-      "kind": "group",
-      "label": "$t:settings.group.catalogs",
-      "fields": [
+      "key": "hardcover_token",
+      "kind": "secret",
+      "label": "$t:settings.hardcover_token.label",
+      "hint": "$t:settings.hardcover_token.help"
+    },
+    {
+      "key": "enable_openlibrary",
+      "kind": "bool",
+      "label": "$t:settings.enable_openlibrary.label",
+      "hint": "$t:settings.enable_openlibrary.help",
+      "default": true
+    },
+    {
+      "key": "enable_audible_metadata",
+      "kind": "bool",
+      "label": "$t:settings.enable_audible_metadata.label",
+      "hint": "$t:settings.enable_audible_metadata.help",
+      "default": true
+    },
+    {
+      "key": "enable_standard_ebooks",
+      "kind": "bool",
+      "label": "$t:settings.enable_standard_ebooks.label",
+      "hint": "$t:settings.enable_standard_ebooks.help",
+      "default": true
+    },
+    {
+      "key": "enable_archive",
+      "kind": "bool",
+      "label": "$t:settings.enable_archive.label",
+      "hint": "$t:settings.enable_archive.help",
+      "default": false
+    },
+    {
+      "key": "enable_litteratureaudio",
+      "kind": "bool",
+      "label": "$t:settings.enable_litteratureaudio.label",
+      "hint": "$t:settings.enable_litteratureaudio.help",
+      "default": false
+    },
+    {
+      "key": "enable_librivox",
+      "kind": "bool",
+      "label": "$t:settings.enable_librivox.label",
+      "hint": "$t:settings.enable_librivox.help",
+      "default": true
+    },
+    {
+      "key": "enable_gutenberg",
+      "kind": "bool",
+      "label": "$t:settings.enable_gutenberg.label",
+      "hint": "$t:settings.enable_gutenberg.help",
+      "default": false
+    },
+    {
+      "key": "language",
+      "kind": "select",
+      "label": "$t:settings.language.label",
+      "hint": "$t:settings.language.help",
+      "default": "en",
+      "options": [
         {
-          "key": "hardcover_token",
-          "kind": "secret",
-          "label": "$t:settings.hardcover_token.label",
-          "hint": "$t:settings.hardcover_token.help"
+          "value": "en",
+          "label": "$t:settings.language.en"
         },
         {
-          "key": "enable_openlibrary",
-          "kind": "bool",
-          "label": "$t:settings.enable_openlibrary.label",
-          "hint": "$t:settings.enable_openlibrary.help",
-          "default": true
+          "value": "fr",
+          "label": "$t:settings.language.fr"
         },
         {
-          "key": "enable_audible_metadata",
-          "kind": "bool",
-          "label": "$t:settings.enable_audible_metadata.label",
-          "hint": "$t:settings.enable_audible_metadata.help",
-          "default": true
+          "value": "fr-first",
+          "label": "$t:settings.language.fr-first"
         },
         {
-          "key": "enable_standard_ebooks",
-          "kind": "bool",
-          "label": "$t:settings.enable_standard_ebooks.label",
-          "hint": "$t:settings.enable_standard_ebooks.help",
-          "default": true
-        },
-        {
-          "key": "enable_librivox",
-          "kind": "bool",
-          "label": "$t:settings.enable_librivox.label",
-          "hint": "$t:settings.enable_librivox.help",
-          "default": true
-        },
-        {
-          "key": "enable_gutenberg",
-          "kind": "bool",
-          "label": "$t:settings.enable_gutenberg.label",
-          "hint": "$t:settings.enable_gutenberg.help",
-          "default": false
-        },
-        {
-          "key": "language",
-          "kind": "select",
-          "label": "$t:settings.language.label",
-          "hint": "$t:settings.language.help",
-          "default": "en",
-          "options": [
-            { "value": "en", "label": "$t:settings.language.en" },
-            { "value": "fr", "label": "$t:settings.language.fr" },
-            { "value": "any", "label": "$t:settings.language.any" }
-          ]
-        },
-        {
-          "key": "catalog_size",
-          "kind": "select",
-          "label": "$t:settings.catalog_size.label",
-          "hint": "$t:settings.catalog_size.help",
-          "default": "standard",
-          "options": [
-            { "value": "compact", "label": "$t:settings.catalog_size.compact" },
-            { "value": "standard", "label": "$t:settings.catalog_size.standard" },
-            { "value": "large", "label": "$t:settings.catalog_size.large" }
-          ]
+          "value": "any",
+          "label": "$t:settings.language.any"
         }
       ]
     },
     {
-      "key": "resolution",
-      "kind": "group",
-      "label": "$t:settings.group.resolution",
-      "fields": [
+      "key": "catalog_size",
+      "kind": "select",
+      "label": "$t:settings.catalog_size.label",
+      "hint": "$t:settings.catalog_size.help",
+      "default": "standard",
+      "options": [
         {
-          "key": "ebook_categories",
-          "kind": "text",
-          "label": "$t:settings.ebook_categories.label",
-          "hint": "$t:settings.ebook_categories.help",
-          "default": "7000,7020"
+          "value": "compact",
+          "label": "$t:settings.catalog_size.compact"
         },
         {
-          "key": "audiobook_categories",
-          "kind": "text",
-          "label": "$t:settings.audiobook_categories.label",
-          "hint": "$t:settings.audiobook_categories.help",
-          "default": "3030"
+          "value": "standard",
+          "label": "$t:settings.catalog_size.standard"
         },
         {
-          "key": "prefer_unabridged",
-          "kind": "bool",
-          "label": "$t:settings.prefer_unabridged.label",
-          "hint": "$t:settings.prefer_unabridged.help",
-          "default": true
-        },
-        {
-          "key": "prefer_cached",
-          "kind": "bool",
-          "label": "$t:settings.prefer_cached.label",
-          "hint": "$t:settings.prefer_cached.help",
-          "default": true
-        },
-        {
-          "key": "contact_email",
-          "kind": "text",
-          "label": "$t:settings.contact_email.label",
-          "hint": "$t:settings.contact_email.help",
-          "default": ""
+          "value": "large",
+          "label": "$t:settings.catalog_size.large"
         }
       ]
+    },
+    {
+      "key": "playable_only",
+      "kind": "bool",
+      "label": "$t:settings.playable_only.label",
+      "hint": "$t:settings.playable_only.help",
+      "default": false
+    },
+    {
+      "key": "enable_audiobook_addon",
+      "kind": "bool",
+      "label": "$t:settings.enable_audiobook_addon.label",
+      "hint": "$t:settings.enable_audiobook_addon.help",
+      "default": false
+    },
+    {
+      "key": "audiobook_addon_url",
+      "kind": "text",
+      "label": "$t:settings.audiobook_addon_url.label",
+      "hint": "$t:settings.audiobook_addon_url.help"
+    },
+    {
+      "key": "audiobook_addon_token",
+      "kind": "secret",
+      "label": "$t:settings.audiobook_addon_token.label",
+      "hint": "$t:settings.audiobook_addon_token.help"
+    },
+    {
+      "key": "enable_audiobookshelf",
+      "kind": "bool",
+      "label": "$t:settings.enable_audiobookshelf.label",
+      "hint": "$t:settings.enable_audiobookshelf.help",
+      "default": false
+    },
+    {
+      "key": "audiobookshelf_url",
+      "kind": "text",
+      "label": "$t:settings.audiobookshelf_url.label",
+      "hint": "$t:settings.audiobookshelf_url.help"
+    },
+    {
+      "key": "audiobookshelf_library",
+      "kind": "text",
+      "label": "$t:settings.audiobookshelf_library.label",
+      "hint": "$t:settings.audiobookshelf_library.help"
+    },
+    {
+      "key": "audiobookshelf_token",
+      "kind": "secret",
+      "label": "$t:settings.audiobookshelf_token.label",
+      "hint": "$t:settings.audiobookshelf_token.help"
+    },
+    {
+      "key": "enable_audiocite",
+      "kind": "bool",
+      "label": "$t:settings.enable_audiocite.label",
+      "hint": "$t:settings.enable_audiocite.help",
+      "default": false
+    },
+    {
+      "key": "enable_radiofrance",
+      "kind": "bool",
+      "label": "$t:settings.enable_radiofrance.label",
+      "hint": "$t:settings.enable_radiofrance.help",
+      "default": false
+    },
+    {
+      "key": "radiofrance_feed",
+      "kind": "text",
+      "label": "$t:settings.radiofrance_feed.label",
+      "hint": "$t:settings.radiofrance_feed.help"
+    },
+    {
+      "key": "source_priority",
+      "kind": "text",
+      "label": "$t:settings.source_priority.label",
+      "hint": "$t:settings.source_priority.help",
+      "default": "litteratureaudio,audiocite,librivox,archive,audiobookshelf,radiofrance,addon,audible,hardcover"
+    },
+    {
+      "key": "ebook_categories",
+      "kind": "text",
+      "label": "$t:settings.ebook_categories.label",
+      "hint": "$t:settings.ebook_categories.help",
+      "default": "7000,7020"
+    },
+    {
+      "key": "audiobook_categories",
+      "kind": "text",
+      "label": "$t:settings.audiobook_categories.label",
+      "hint": "$t:settings.audiobook_categories.help",
+      "default": "3030"
+    },
+    {
+      "key": "prefer_unabridged",
+      "kind": "bool",
+      "label": "$t:settings.prefer_unabridged.label",
+      "hint": "$t:settings.prefer_unabridged.help",
+      "default": true
+    },
+    {
+      "key": "prefer_cached",
+      "kind": "bool",
+      "label": "$t:settings.prefer_cached.label",
+      "hint": "$t:settings.prefer_cached.help",
+      "default": true
+    },
+    {
+      "key": "contact_email",
+      "kind": "text",
+      "label": "$t:settings.contact_email.label",
+      "hint": "$t:settings.contact_email.help",
+      "default": ""
     }
   ]
 }

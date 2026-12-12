@@ -3,7 +3,13 @@
 // deduplication (one canonical edition per work; dramatised audio belongs only
 // to audiobooks, never books).
 
-import { canonicalizeGenres, dedupeStrings, extractSurname, normalizeText, acceptsLanguage } from "./text.ts";
+import {
+  canonicalizeGenres,
+  dedupeStrings,
+  extractSurname,
+  normalizeText,
+  acceptsLanguage,
+} from "./text.ts";
 import type { KindItem, NormalizedEntry } from "./types.ts";
 
 // Non-book physical products, merchandise, sheet music, RPG rulebooks, study guides,
@@ -26,7 +32,8 @@ const NON_BOOK_PUBLISHER_RE =
 const RECORD_LABEL_PUBLISHER_RE =
   /^(?:atco|atlantic\s*records?|columbia\s*records?|epic\s*records?|albert\s*productions?|emi|sony\s*music|warner\s*bros\.?\s*records?|capitol\s*records?|polydor|rca\s*records?|geffen|island\s*records?|virgin\s*records?|elektra)$/i;
 
-const MUSICAL_GROUP_AUTHOR_RE = /\(\s*(?:musical\s+group|rock\s+band|band)\s*\)/i;
+const MUSICAL_GROUP_AUTHOR_RE =
+  /\(\s*(?:musical\s+group|rock\s+band|band)\s*\)/i;
 const REPEATED_TOKEN_AUTHOR_RE = /^([a-z0-9/&.-]{2,20})\s+\1$/i;
 
 const SHEET_MUSIC_SUBJECT_RE =
@@ -39,7 +46,8 @@ const REAL_BOOK_SUBJECT_RE =
 export const AUDIO_ONLY_PUBLISHER_RE =
   /\b(graphic\s*audio|blackstone\s*audio(?:books)?|brilliance\s*audio|recorded\s*books|macmillan\s*audio|random\s*house\s*audio|penguin\s*audio|harper\s*audio|hachette\s*audio|simon\s*&?\s*schuster\s*audio|audible(?:\s*studios)?|tantor(?:\s*audio|\s*media)?|podium\s*audio|dreamscape\s*media|bolinda\s*audio|wf\s*howes|highbridge\s*audio|oasis\s*audio|listening\s*library|books\s*on\s*tape|bookcassette|soundbooth\s*theater)\b/i;
 
-export const DRAMATIZED_PUBLISHER_RE = /\b(graphic\s*audio|soundbooth\s*theater)\b/i;
+export const DRAMATIZED_PUBLISHER_RE =
+  /\b(graphic\s*audio|soundbooth\s*theater)\b/i;
 
 export const AUDIO_EDITION_TITLE_RE =
   /\b(graphic\s*audio|dramatiz(?:ed|ation)|dramatis(?:ed|ation)|full\s*cast\s*audio|audio\s*(?:book|edition|drama|cd|cassette)|unabridged\s*audio|mp3\s*cd|compact\s*disc|a\s*movie\s*in\s*your\s*mind)\b/i;
@@ -114,7 +122,9 @@ export function isNonBookProduct(input: HygieneInput): boolean {
     return true;
   }
 
-  const publishers = (input.publishers || []).map((p) => p.trim()).filter(Boolean);
+  const publishers = (input.publishers || [])
+    .map((p) => p.trim())
+    .filter(Boolean);
   const subjects = (input.subjects || []).map((s) => s.trim()).filter(Boolean);
   const authors = (input.authors || []).map((a) => a.trim()).filter(Boolean);
 
@@ -133,7 +143,11 @@ export function isNonBookProduct(input: HygieneInput): boolean {
     );
 
   // Sheet music / tab collections without real biography/book subjects
-  if (subjects.some((s) => SHEET_MUSIC_SUBJECT_RE.test(s)) && !hasBookSubject && !hasBioTitleCue) {
+  if (
+    subjects.some((s) => SHEET_MUSIC_SUBJECT_RE.test(s)) &&
+    !hasBookSubject &&
+    !hasBioTitleCue
+  ) {
     return true;
   }
 
@@ -163,23 +177,35 @@ export function isAudioOrDramatizedForBooks(input: HygieneInput): boolean {
   const full = combinedTitle(input.title, input.subtitle);
   if (AUDIO_EDITION_TITLE_RE.test(full)) return true;
 
-  const publishers = (input.publishers || []).map((p) => p.trim()).filter(Boolean);
+  const publishers = (input.publishers || [])
+    .map((p) => p.trim())
+    .filter(Boolean);
   // Only reject on publisher when EVERY listed publisher is audio-only: real print/ebook
   // works in Open Library (e.g. The Way of Kings) often list Graphic Audio or Macmillan Audio
   // alongside Tor/Orion/Gollancz across their many editions.
-  if (publishers.length > 0 && publishers.every((p) => AUDIO_ONLY_PUBLISHER_RE.test(p))) {
+  if (
+    publishers.length > 0 &&
+    publishers.every((p) => AUDIO_ONLY_PUBLISHER_RE.test(p))
+  ) {
     return true;
   }
 
   const formats = (input.formats || []).map((f) => f.trim()).filter(Boolean);
-  if (formats.length > 0 && formats.every((f) => AUDIO_OR_NONBOOK_FORMAT_RE.test(f))) {
+  if (
+    formats.length > 0 &&
+    formats.every((f) => AUDIO_OR_NONBOOK_FORMAT_RE.test(f))
+  ) {
     return true;
   }
 
   return false;
 }
 
-export function isBoxSetOrOmnibus(title: string, subtitle?: string, series?: string): boolean {
+export function isBoxSetOrOmnibus(
+  title: string,
+  subtitle?: string,
+  series?: string,
+): boolean {
   const full = combinedTitle(title, subtitle);
   if (!full) return false;
   if (BOX_SET_OR_OMNIBUS_RE.test(full)) return true;
@@ -223,7 +249,11 @@ export function isDramatizedAudioEdition(
   publisher?: string,
 ): boolean {
   const full = combinedTitle(title, subtitle);
-  if (/\b(dramatiz(?:ed|ation)|dramatis(?:ed|ation)|graphic\s*audio|full\s*cast\s*audio)\b/i.test(full)) {
+  if (
+    /\b(dramatiz(?:ed|ation)|dramatis(?:ed|ation)|graphic\s*audio|full\s*cast\s*audio)\b/i.test(
+      full,
+    )
+  ) {
     return true;
   }
   if (publisher && DRAMATIZED_PUBLISHER_RE.test(publisher)) return true;
@@ -236,7 +266,11 @@ export function pickBestPrintPublisher(
 ): string | undefined {
   if (!Array.isArray(publishers) || publishers.length === 0) return undefined;
   const cleaned = publishers
-    .map((p) => String(p || "").replace(/^Brand:\s*/i, "").trim())
+    .map((p) =>
+      String(p || "")
+        .replace(/^Brand:\s*/i, "")
+        .trim(),
+    )
     .filter(Boolean);
   if (cleaned.length === 0) return undefined;
   const printOnly = cleaned.filter(
@@ -244,10 +278,14 @@ export function pickBestPrintPublisher(
   );
   if (language === "en" && printOnly.length > 0) {
     const majorEn = printOnly.find(
-      (p) => MAJOR_ENGLISH_PRINT_PUBLISHER_RE.test(p) && !FOREIGN_BOOK_PUBLISHER_RE.test(p),
+      (p) =>
+        MAJOR_ENGLISH_PRINT_PUBLISHER_RE.test(p) &&
+        !FOREIGN_BOOK_PUBLISHER_RE.test(p),
     );
     if (majorEn) return majorEn;
-    const nonForeign = printOnly.find((p) => !FOREIGN_BOOK_PUBLISHER_RE.test(p));
+    const nonForeign = printOnly.find(
+      (p) => !FOREIGN_BOOK_PUBLISHER_RE.test(p),
+    );
     if (nonForeign) return nonForeign;
   }
   return printOnly[0] || cleaned[0];
@@ -323,9 +361,14 @@ export function canonicalWorkTitle(rawTitle: string): string {
     "",
   );
   // Remove trailing split part markers
-  s = s.replace(/(?:[,:\-–—]|\s)\s*part\s+(?:one|two|three|four|five|six|\d+).*$/i, "");
+  s = s.replace(
+    /(?:[,:\-–—]|\s)\s*part\s+(?:one|two|three|four|five|six|\d+).*$/i,
+    "",
+  );
   // Normalize text & strip leading article for matching
-  const norm = normalizeText(s).replace(/^(?:the|a|an)\s+/, "").trim();
+  const norm = normalizeText(s)
+    .replace(/^(?:the|a|an)\s+/, "")
+    .trim();
   return norm || normalizeText(rawTitle);
 }
 
@@ -348,7 +391,9 @@ export function inferGenresFromMetadata(
     )
   ) {
     cues.push("Biography and memoir", "Non-fiction");
-  } else if (/\b(photo\s*book|encyclopedia|chronology|history\s+of)\b/i.test(full)) {
+  } else if (
+    /\b(photo\s*book|encyclopedia|chronology|history\s+of)\b/i.test(full)
+  ) {
     cues.push("Non-fiction");
   } else if (
     /\b(electric\s+circuits?|microgrids?|ac\/dc\s+principles|engineering|calibrations?)\b/i.test(
@@ -364,8 +409,15 @@ export function inferGenresFromMetadata(
   return combined;
 }
 
-export function isRejectedEntry(entry: NormalizedEntry, language = "en"): boolean {
-  if (language === "fr" && !acceptsLanguage(entry.language, language)) return true;
+export function isRejectedEntry(
+  entry: NormalizedEntry,
+  language = "en",
+): boolean {
+  if (
+    (language === "fr" || language === "en") &&
+    !acceptsLanguage(entry.language, language)
+  )
+    return true;
   const authorNames = entry.authors.map((a) => a.name);
   const input: HygieneInput = {
     kind: entry.kind,
@@ -380,7 +432,14 @@ export function isRejectedEntry(entry: NormalizedEntry, language = "en"): boolea
   if (isNonBookProduct(input)) return true;
   if (isAudioOrDramatizedForBooks(input)) return true;
   if (isBoxSetOrOmnibus(entry.title, entry.subtitle, entry.series)) return true;
-  if (isSplitPartEdition(entry.title, entry.subtitle, entry.kind, Boolean(entry.series))) {
+  if (
+    isSplitPartEdition(
+      entry.title,
+      entry.subtitle,
+      entry.kind,
+      Boolean(entry.series),
+    )
+  ) {
     return true;
   }
   if (language === "en" && isLikelyNonEnglishText(entry.title)) return true;
@@ -417,9 +476,14 @@ export function editionQualityScore(entry: NormalizedEntry): number {
   if (entry.rating && entry.rating >= 7.5) score += 4;
   if (entry.curated.length > 0) score += 4;
 
-  if (isDramatizedAudioEdition(entry.title, entry.subtitle, entry.publisher)) score -= 70;
+  if (isDramatizedAudioEdition(entry.title, entry.subtitle, entry.publisher))
+    score -= 70;
   if (entry.unabridged === false) score -= 45;
-  if (/\b(signature\s+performance|original\s+\d{4}|annotated|illustrated)\b/i.test(entry.title)) {
+  if (
+    /\b(signature\s+performance|original\s+\d{4}|annotated|illustrated)\b/i.test(
+      entry.title,
+    )
+  ) {
     score -= 12;
   }
   if (
@@ -435,7 +499,9 @@ export function editionQualityScore(entry: NormalizedEntry): number {
 
 // Enforce one canonical edition per work and per integer series position within each
 // series, and filter out coincidental unrelated authors / comics spinoffs in prose series.
-export function dedupeSeriesEditions(entries: NormalizedEntry[]): NormalizedEntry[] {
+export function dedupeSeriesEditions(
+  entries: NormalizedEntry[],
+): NormalizedEntry[] {
   const bySeries = new Map<string, NormalizedEntry[]>();
   const nonSeries: NormalizedEntry[] = [];
 
@@ -477,7 +543,9 @@ export function dedupeSeriesEditions(entries: NormalizedEntry[]): NormalizedEntr
     const isProseSeries = proseCount >= 2;
 
     // Sort highest-scoring canonical editions first so they claim work & index slots
-    const ranked = [...group].sort((a, b) => editionQualityScore(b) - editionQualityScore(a));
+    const ranked = [...group].sort(
+      (a, b) => editionQualityScore(b) - editionQualityScore(a),
+    );
     const claimedWorks = new Set<string>();
     const claimedSlots = new Set<string>();
 
@@ -487,7 +555,8 @@ export function dedupeSeriesEditions(entries: NormalizedEntry[]): NormalizedEntr
         isProseSeries &&
         e.kind === "books" &&
         !e.seriesIndex &&
-        (e.genres.includes("Comics and graphic novels") || /\bvol\.?\s*\d+\b/i.test(e.title))
+        (e.genres.includes("Comics and graphic novels") ||
+          /\bvol\.?\s*\d+\b/i.test(e.title))
       ) {
         continue;
       }
@@ -495,7 +564,9 @@ export function dedupeSeriesEditions(entries: NormalizedEntry[]): NormalizedEntr
       // If series has a clear primary author (2+ books), drop unrelated books that don't share
       // the primary author's surname (e.g. Ted Starkey's hockey book "Red Rising" or "Little Red Rising").
       if (enforceDominantAuthor) {
-        const surnames = e.authors.map((a) => extractSurname(a.name)).filter(Boolean);
+        const surnames = e.authors
+          .map((a) => extractSurname(a.name))
+          .filter(Boolean);
         const sharesAuthor = surnames.includes(dominantSurname);
         if (!sharesAuthor && !e.seriesIndex) {
           continue;
@@ -537,13 +608,18 @@ export function shouldDeleteStoredKindItem(
   language = "en",
 ): boolean {
   const fields = item.fields || {};
-  if (language === "fr" && !acceptsLanguage(item.hints?.language || fields.language, language)) return true;
+  if (
+    (language === "fr" || language === "en") &&
+    !acceptsLanguage(item.hints?.language || fields.language, language)
+  )
+    return true;
   const authors = Array.isArray(fields.authors)
     ? (fields.authors as Array<{ name?: string } | string>).map((a) =>
         typeof a === "string" ? a : a?.name || "",
       )
     : item.hints?.authors || [];
-  const pub = typeof fields.publisher === "string" ? fields.publisher.trim() : "";
+  const pub =
+    typeof fields.publisher === "string" ? fields.publisher.trim() : "";
   const series = typeof fields.series === "string" ? fields.series.trim() : "";
   const title = (item.title || "").trim();
 
@@ -565,19 +641,18 @@ export function shouldDeleteStoredKindItem(
     if (pub && DRAMATIZED_PUBLISHER_RE.test(pub)) return true;
     // Reject audio-only book entries (no pages and audio-only publisher like Blackstone Audio)
     const pages = typeof fields.pages === "number" ? fields.pages : 0;
-    if (
-      pub &&
-      AUDIO_ONLY_PUBLISHER_RE.test(pub) &&
-      pages <= 0 &&
-      !series
-    ) {
+    if (pub && AUDIO_ONLY_PUBLISHER_RE.test(pub) && pages <= 0 && !series) {
       return true;
     }
   }
 
   if (isBoxSetOrOmnibus(title, undefined, series)) return true;
   if (isSplitPartEdition(title, undefined, kind, Boolean(series))) return true;
-  if (kind === "audiobooks" && isDramatizedAudioEdition(title, undefined, pub) && Boolean(series)) {
+  if (
+    kind === "audiobooks" &&
+    isDramatizedAudioEdition(title, undefined, pub) &&
+    Boolean(series)
+  ) {
     return true;
   }
   if (language === "en" && isLikelyNonEnglishText(title)) return true;
@@ -605,7 +680,8 @@ export function repairStoredKindItem(
   }
 
   // Canonicalize series name
-  const rawSeries = typeof next.fields.series === "string" ? next.fields.series : undefined;
+  const rawSeries =
+    typeof next.fields.series === "string" ? next.fields.series : undefined;
   const canonSeries = canonicalizeSeriesName(rawSeries);
   if (rawSeries && canonSeries && canonSeries !== rawSeries) {
     next.fields.series = canonSeries;
@@ -618,7 +694,8 @@ export function repairStoredKindItem(
   const existingGenres = Array.isArray(next.fields.genres)
     ? (next.fields.genres as string[]).filter((g) => typeof g === "string")
     : [];
-  const cleanedGenres = existingGenres.length > 0 ? canonicalizeGenres(existingGenres, 6) : [];
+  const cleanedGenres =
+    existingGenres.length > 0 ? canonicalizeGenres(existingGenres, 6) : [];
   if (
     cleanedGenres.length > 0 &&
     cleanedGenres.join("|") !== existingGenres.join("|")
@@ -650,10 +727,14 @@ export function repairStoredKindItem(
   }
 
   // Repair fabricated fallback summary if genre changed or summary mislabels as literary fiction / biography
-  const curGenres = Array.isArray(next.fields.genres) ? (next.fields.genres as string[]) : [];
+  const curGenres = Array.isArray(next.fields.genres)
+    ? (next.fields.genres as string[])
+    : [];
   if (
     next.summary &&
-    /^A (?:literary fiction|biography and memoir|non-fiction) book\b/i.test(next.summary)
+    /^A (?:literary fiction|biography and memoir|non-fiction) book\b/i.test(
+      next.summary,
+    )
   ) {
     const lead =
       curGenres[0] === "Biography and memoir"

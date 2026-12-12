@@ -25,7 +25,11 @@ import {
   isNonBookProduct,
   isSplitPartEdition,
 } from "../src/hygiene.ts";
-import { entryToKindItem, mergeEntries, reconcileStoredCatalog } from "../src/curated.ts";
+import {
+  entryToKindItem,
+  mergeEntries,
+  reconcileStoredCatalog,
+} from "../src/curated.ts";
 import { handle } from "../src/plugin.ts";
 import type {
   EtherHttpRequest,
@@ -61,7 +65,9 @@ function installMockHost(overrides?: Partial<MockHostState>): MockHostState {
   (globalThis as unknown as Record<string, unknown>).ether = {
     log: (...args: unknown[]) => state.logs.push(args.map(String).join(" ")),
     abort: (msg?: string) => {
-      throw new Error(`__ETHER_FAULT__${JSON.stringify({ code: "aborted", message: msg || "aborted" })}`);
+      throw new Error(
+        `__ETHER_FAULT__${JSON.stringify({ code: "aborted", message: msg || "aborted" })}`,
+      );
     },
     runtime: { limits: () => ({}) },
     kv: {
@@ -72,7 +78,10 @@ function installMockHost(overrides?: Partial<MockHostState>): MockHostState {
       delete: (k: string) => {
         state.kv.delete(k);
       },
-      list: (prefix = "") => Array.from(state.kv.keys()).filter((k) => k.startsWith(prefix)).sort(),
+      list: (prefix = "") =>
+        Array.from(state.kv.keys())
+          .filter((k) => k.startsWith(prefix))
+          .sort(),
       usage: () => ({
         bytes: 1024,
         keys: state.kv.size,
@@ -124,7 +133,11 @@ describe("text & metadata normalization", () => {
       "Fantasy",
       "Mystery and thriller",
     ]);
-    const nonFiction = canonicalizeGenres(["Memoirs", "Ancient history", "Essays"]);
+    const nonFiction = canonicalizeGenres([
+      "Memoirs",
+      "Ancient history",
+      "Essays",
+    ]);
     assert.deepEqual(nonFiction, [
       "Biography and memoir",
       "History",
@@ -235,7 +248,10 @@ describe("matching & release file selection", () => {
       size: 2_400_000,
       cached: true,
     });
-    assert.ok(exact.score > sequel.score + 0.25, `expected exact (${exact.score}) >> sequel (${sequel.score})`);
+    assert.ok(
+      exact.score > sequel.score + 0.25,
+      `expected exact (${exact.score}) >> sequel (${sequel.score})`,
+    );
   });
 
   it("rewards narrator match + M4B + runtime-consistent size on audiobooks", () => {
@@ -256,7 +272,11 @@ describe("matching & release file selection", () => {
   it("selects matching EPUB inside an author anthology pack with exact file & fileIndex", () => {
     const sel = selectReleaseFiles(duneBook, [
       { index: 0, path: "Frank Herbert Pack/cover.jpg", size: 80_000 },
-      { index: 1, path: "Frank Herbert Pack/Dune Messiah.epub", size: 1_900_000 },
+      {
+        index: 1,
+        path: "Frank Herbert Pack/Dune Messiah.epub",
+        size: 1_900_000,
+      },
       { index: 2, path: "Frank Herbert Pack/Dune.pdf", size: 8_000_000 },
       { index: 3, path: "Frank Herbert Pack/Dune.epub", size: 2_200_000 },
     ]);
@@ -295,7 +315,11 @@ describe("matching & release file selection", () => {
     assert.equal(sel.mime, "application/epub+zip");
 
     const audioSel = selectReleaseFiles(hailMaryAudio, [
-      { index: 0, path: "Andy.Weir.Project.Hail.Mary.MP3.part1.rar", size: 50_000_000 },
+      {
+        index: 0,
+        path: "Andy.Weir.Project.Hail.Mary.MP3.part1.rar",
+        size: 50_000_000,
+      },
     ]);
     assert.ok(audioSel);
     assert.equal(audioSel.isArchive, true);
@@ -307,7 +331,11 @@ describe("matching & release file selection", () => {
     const qBook = buildSearchQueries(duneBook);
     assert.deepEqual(qBook, ["Dune herbert", "9780441172719", "Dune"]);
     const qAudio = buildSearchQueries(hailMaryAudio);
-    assert.deepEqual(qAudio, ["Project Hail Mary weir", "B08G9PRS1K", "Project Hail Mary"]);
+    assert.deepEqual(qAudio, [
+      "Project Hail Mary weir",
+      "B08G9PRS1K",
+      "Project Hail Mary",
+    ]);
   });
 });
 
@@ -318,7 +346,13 @@ describe("mergeEntries deduplication", () => {
       source: "openlibrary",
       sourceId: "ol-OL1W",
       title: "Frankenstein",
-      authors: [{ name: "Mary Shelley", role: "Author", thumb: "https://covers.openlibrary.org/a/olid/OL1A-M.jpg" }],
+      authors: [
+        {
+          name: "Mary Shelley",
+          role: "Author",
+          thumb: "https://covers.openlibrary.org/a/olid/OL1A-M.jpg",
+        },
+      ],
       genres: ["Science fiction"],
       awards: ["Classic Hall of Fame"],
       curated: ["Popular this week"],
@@ -333,7 +367,11 @@ describe("mergeEntries deduplication", () => {
       genres: ["Classics", "Horror"],
       curated: ["Free classics"],
       directSources: [
-        { url: "https://standardebooks.org/frankenstein.epub", mime: "application/epub+zip", format: "epub" },
+        {
+          url: "https://standardebooks.org/frankenstein.epub",
+          mime: "application/epub+zip",
+          format: "epub",
+        },
       ],
     };
     const merged = mergeEntries([ol, se]);
@@ -343,7 +381,10 @@ describe("mergeEntries deduplication", () => {
     assert.ok(merged[0].curated.includes("Popular this week"));
     assert.ok(merged[0].curated.includes("Free classics"));
     assert.ok(merged[0].awards?.includes("Classic Hall of Fame"));
-    assert.equal(merged[0].authors[0].thumb, "https://covers.openlibrary.org/a/olid/OL1A-M.jpg");
+    assert.equal(
+      merged[0].authors[0].thumb,
+      "https://covers.openlibrary.org/a/olid/OL1A-M.jpg",
+    );
   });
 });
 
@@ -368,7 +409,12 @@ describe("end-to-end plugin routes with mock host", () => {
           ];
         }
         if (q.kind === "debrid_check") {
-          return [{ infoHash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef", cached: true }];
+          return [
+            {
+              infoHash: "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+              cached: true,
+            },
+          ];
         }
         if (q.kind === "release_files") {
           return [
@@ -377,7 +423,11 @@ describe("end-to-end plugin routes with mock host", () => {
               cached: true,
               files: [
                 { index: 0, path: "Dune/cover.jpg", size: 100_000 },
-                { index: 1, path: "Dune/Frank Herbert - Dune.epub", size: 2_300_000 },
+                {
+                  index: 1,
+                  path: "Dune/Frank Herbert - Dune.epub",
+                  size: 2_300_000,
+                },
               ],
             },
           ];
@@ -409,13 +459,22 @@ describe("end-to-end plugin routes with mock host", () => {
     });
 
     assert.equal(resp.status, 200);
-    const parsed = (typeof resp.body === "string" ? JSON.parse(resp.body) : resp.body) as {
-      sources: Array<{ pattern: string; mime: string; release: { file: string; fileIndex: number } }>;
+    const parsed = (
+      typeof resp.body === "string" ? JSON.parse(resp.body) : resp.body
+    ) as {
+      sources: Array<{
+        pattern: string;
+        mime: string;
+        release: { file: string; fileIndex: number };
+      }>;
     };
     assert.equal(parsed.sources.length, 1);
     assert.equal(parsed.sources[0].pattern, "release");
     assert.equal(parsed.sources[0].mime, "application/epub+zip");
-    assert.equal(parsed.sources[0].release.file, "Dune/Frank Herbert - Dune.epub");
+    assert.equal(
+      parsed.sources[0].release.file,
+      "Dune/Frank Herbert - Dune.epub",
+    );
     assert.equal(parsed.sources[0].release.fileIndex, 1);
     assert.ok(queriesSeen.includes("indexer_search"));
     assert.ok(queriesSeen.includes("debrid_check"));
@@ -425,7 +484,9 @@ describe("end-to-end plugin routes with mock host", () => {
   it("propagates __ETHER_FAULT__ check_dependency errors without swallowing them", () => {
     installMockHost({
       httpHandler: () => {
-        const err = new Error('__ETHER_FAULT__{"code":"check_dependency","message":"needs live test"}') as Error & {
+        const err = new Error(
+          '__ETHER_FAULT__{"code":"check_dependency","message":"needs live test"}',
+        ) as Error & {
           code?: string;
         };
         err.code = "check_dependency";
@@ -453,7 +514,8 @@ describe("end-to-end plugin routes with mock host", () => {
     }));
     const partUrls = Array.from(
       { length: 180 },
-      (_, i) => `https://archive.org/download/count_monte_cristo_librivox/ch_${String(i + 1).padStart(3, "0")}.mp3`,
+      (_, i) =>
+        `https://archive.org/download/count_monte_cristo_librivox/ch_${String(i + 1).padStart(3, "0")}.mp3`,
     );
     const item = entryToKindItem({
       kind: "audiobooks",
@@ -471,7 +533,10 @@ describe("end-to-end plugin routes with mock host", () => {
       partUrls,
     });
     const hintsBytes = JSON.stringify(item.hints).length;
-    assert.ok(hintsBytes < 16_384, `expected hints < 16384 bytes, got ${hintsBytes}`);
+    assert.ok(
+      hintsBytes < 16_384,
+      `expected hints < 16384 bytes, got ${hintsBytes}`,
+    );
 
     const resp = handle({
       method: "POST",
@@ -479,7 +544,9 @@ describe("end-to-end plugin routes with mock host", () => {
       body: JSON.stringify({ item, partIndex: 120 }),
     });
     assert.equal(resp.status, 200);
-    const body = resp.body as { sources: Array<{ url: string; pattern: string; mime: string }> };
+    const body = resp.body as {
+      sources: Array<{ url: string; pattern: string; mime: string }>;
+    };
     assert.equal(body.sources.length, 1);
     assert.equal(
       body.sources[0].url,
@@ -495,7 +562,9 @@ describe("end-to-end plugin routes with mock host", () => {
       path: "/ether/v1/kinds/books/changes",
       body: JSON.stringify({ cursor: "", limit: 100 }),
     });
-    const b1 = (typeof r1.body === "string" ? JSON.parse(r1.body) : r1.body) as {
+    const b1 = (
+      typeof r1.body === "string" ? JSON.parse(r1.body) : r1.body
+    ) as {
       complete: boolean;
       deletes: string[];
       nextCursor: string;
@@ -510,7 +579,9 @@ describe("end-to-end plugin routes with mock host", () => {
       path: "/ether/v1/kinds/books/changes",
       body: JSON.stringify({ cursor: b1.nextCursor, limit: 100 }),
     });
-    const b2 = (typeof r2.body === "string" ? JSON.parse(r2.body) : r2.body) as {
+    const b2 = (
+      typeof r2.body === "string" ? JSON.parse(r2.body) : r2.body
+    ) as {
       complete: boolean;
       upserts: unknown[];
       deletes: string[];
@@ -529,19 +600,22 @@ describe("end-to-end plugin routes with mock host", () => {
           return [
             {
               nzbUrl: "https://nzb.example/dead-scene.nzb",
-              title: "Andy Weir - Project Hail Mary - Ray Porter Unabridged M4B",
+              title:
+                "Andy Weir - Project Hail Mary - Ray Porter Unabridged M4B",
               size: 460_000_000,
               indexer: "NZBGeek",
             },
             {
               nzbUrl: "https://nzb.example/playback-failed.nzb",
-              title: "Andy Weir - Project Hail Mary - Ray Porter Unabridged M4B REPACK",
+              title:
+                "Andy Weir - Project Hail Mary - Ray Porter Unabridged M4B REPACK",
               size: 465_000_000,
               indexer: "NZBPlanet",
             },
             {
               nzbUrl: "https://nzb.example/live-usenet.nzb",
-              title: "Andy Weir - Project Hail Mary - Ray Porter Unabridged MP3",
+              title:
+                "Andy Weir - Project Hail Mary - Ray Porter Unabridged MP3",
               size: 450_000_000,
               indexer: "DrunkenSlug",
             },
@@ -551,12 +625,39 @@ describe("end-to-end plugin routes with mock host", () => {
           const url = q.nzbUrl || q.candidate?.nzbUrl || "";
           checked.push(url);
           if (url.includes("dead-scene")) {
-            return [{ nzbUrl: url, usenetCheck: { available: false, checked: 16, missing: 16, reason: "articles_missing" } }];
+            return [
+              {
+                nzbUrl: url,
+                usenetCheck: {
+                  available: false,
+                  checked: 16,
+                  missing: 16,
+                  reason: "articles_missing",
+                },
+              },
+            ];
           }
           if (url.includes("playback-failed")) {
-            return [{ nzbUrl: url, usenetCheck: { available: false, checked: 0, missing: 0, cached: true, playbackFailed: true, reason: "playback_article_missing" } }];
+            return [
+              {
+                nzbUrl: url,
+                usenetCheck: {
+                  available: false,
+                  checked: 0,
+                  missing: 0,
+                  cached: true,
+                  playbackFailed: true,
+                  reason: "playback_article_missing",
+                },
+              },
+            ];
           }
-          return [{ nzbUrl: url, usenetCheck: { available: true, checked: 16, missing: 0 } }];
+          return [
+            {
+              nzbUrl: url,
+              usenetCheck: { available: true, checked: 16, missing: 0 },
+            },
+          ];
         }
         if (q.kind === "release_files") {
           const url = q.candidate?.nzbUrl || "";
@@ -564,7 +665,9 @@ describe("end-to-end plugin routes with mock host", () => {
           return [
             {
               nzbUrl: url,
-              files: [{ index: 0, path: "Project Hail Mary.mp3", size: 450_000_000 }],
+              files: [
+                { index: 0, path: "Project Hail Mary.mp3", size: 450_000_000 },
+              ],
             },
           ];
         }
@@ -601,9 +704,14 @@ describe("end-to-end plugin routes with mock host", () => {
     });
 
     assert.equal(resp.status, 200);
-    const body = resp.body as { sources: Array<{ release: { nzbUrl?: string; file?: string } }> };
+    const body = resp.body as {
+      sources: Array<{ release: { nzbUrl?: string; file?: string } }>;
+    };
     assert.equal(body.sources.length, 1);
-    assert.equal(body.sources[0].release.nzbUrl, "https://nzb.example/live-usenet.nzb");
+    assert.equal(
+      body.sources[0].release.nzbUrl,
+      "https://nzb.example/live-usenet.nzb",
+    );
     assert.equal(body.sources[0].release.file, "Project Hail Mary.mp3");
     assert.equal(checked.length, 3);
     assert.deepEqual(inspected, ["https://nzb.example/live-usenet.nzb"]);
@@ -630,23 +738,45 @@ describe("end-to-end plugin routes with mock host", () => {
           ];
         }
         if (q.kind === "debrid_check") {
-          return [{ infoHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", cached: false }];
+          return [
+            {
+              infoHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              cached: false,
+            },
+          ];
         }
         if (q.kind === "usenet_check") {
           return [
             {
               nzbUrl: "https://nzb.example/flaky.nzb",
               usenetCheck: failFirst
-                ? { available: false, checked: 0, missing: 0, cached: true, playbackFailed: true, reason: "playback_article_corrupt" }
+                ? {
+                    available: false,
+                    checked: 0,
+                    missing: 0,
+                    cached: true,
+                    playbackFailed: true,
+                    reason: "playback_article_corrupt",
+                  }
                 : { available: true, checked: 8, missing: 0 },
             },
           ];
         }
         if (q.kind === "release_files") {
           if (q.candidate?.nzbUrl) {
-            return [{ nzbUrl: q.candidate.nzbUrl, files: [{ index: 0, path: "Dune.epub", size: 2_100_000 }] }];
+            return [
+              {
+                nzbUrl: q.candidate.nzbUrl,
+                files: [{ index: 0, path: "Dune.epub", size: 2_100_000 }],
+              },
+            ];
           }
-          return [{ infoHash: q.infoHash, files: [{ index: 0, path: "Dune-Retail.epub", size: 2_000_000 }] }];
+          return [
+            {
+              infoHash: q.infoHash,
+              files: [{ index: 0, path: "Dune-Retail.epub", size: 2_000_000 }],
+            },
+          ];
         }
         return [];
       },
@@ -668,18 +798,33 @@ describe("end-to-end plugin routes with mock host", () => {
       },
     };
 
-    const r1 = handle({ method: "POST", path: "/ether/v1/kinds/books/resolve", body: JSON.stringify({ item }) });
-    const b1 = r1.body as { sources: Array<{ release: { nzbUrl?: string; infoHash?: string } }> };
+    const r1 = handle({
+      method: "POST",
+      path: "/ether/v1/kinds/books/resolve",
+      body: JSON.stringify({ item }),
+    });
+    const b1 = r1.body as {
+      sources: Array<{ release: { nzbUrl?: string; infoHash?: string } }>;
+    };
     assert.equal(b1.sources.length, 2);
     assert.equal(b1.sources[0].release.nzbUrl, "https://nzb.example/flaky.nzb");
 
     // Simulate Ether recording playbackFailed on the NZB; next /resolve hits KV cache
     // and immediately filters out the failed NZB via usenet_check.
     failFirst = true;
-    const r2 = handle({ method: "POST", path: "/ether/v1/kinds/books/resolve", body: JSON.stringify({ item }) });
-    const b2 = r2.body as { sources: Array<{ release: { nzbUrl?: string; infoHash?: string } }> };
+    const r2 = handle({
+      method: "POST",
+      path: "/ether/v1/kinds/books/resolve",
+      body: JSON.stringify({ item }),
+    });
+    const b2 = r2.body as {
+      sources: Array<{ release: { nzbUrl?: string; infoHash?: string } }>;
+    };
     assert.equal(b2.sources.length, 1);
-    assert.equal(b2.sources[0].release.infoHash, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    assert.equal(
+      b2.sources[0].release.infoHash,
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    );
   });
 
   it("gracefully degrades when usenet_check is rate_limited or unsupported on older hosts", () => {
@@ -704,10 +849,17 @@ describe("end-to-end plugin routes with mock host", () => {
         }
         if (q.kind === "usenet_check") {
           usenetCalls++;
-          throw new Error("rate_limited: usenet_check is limited to 20 per minute");
+          throw new Error(
+            "rate_limited: usenet_check is limited to 20 per minute",
+          );
         }
         if (q.kind === "release_files") {
-          return [{ nzbUrl: q.candidate?.nzbUrl, files: [{ index: 0, path: "Dune.epub", size: 2_100_000 }] }];
+          return [
+            {
+              nzbUrl: q.candidate?.nzbUrl,
+              files: [{ index: 0, path: "Dune.epub", size: 2_100_000 }],
+            },
+          ];
         }
         return [];
       },
@@ -736,7 +888,9 @@ describe("end-to-end plugin routes with mock host", () => {
     });
 
     assert.equal(resp.status, 200);
-    const body = resp.body as { sources: Array<{ release: { nzbUrl?: string } }> };
+    const body = resp.body as {
+      sources: Array<{ release: { nzbUrl?: string } }>;
+    };
     assert.equal(body.sources.length, 2);
     // Stops retrying usenet_check after rate_limited on the first candidate
     assert.equal(usenetCalls, 1);
@@ -815,11 +969,21 @@ describe("catalogue hygiene, biography categorization, and series edition filter
       true,
     );
     assert.equal(
-      isSplitPartEdition("The Way of Kings, Part One", undefined, "books", true),
+      isSplitPartEdition(
+        "The Way of Kings, Part One",
+        undefined,
+        "books",
+        true,
+      ),
       true,
     );
     assert.equal(
-      isSplitPartEdition("The Stormlight Archive 1", "The Way of Kings (1 of 5)", "books", true),
+      isSplitPartEdition(
+        "The Stormlight Archive 1",
+        "The Way of Kings (1 of 5)",
+        "books",
+        true,
+      ),
       true,
     );
     // A real print book with both audio/GraphicAudio and print publishers in OL is kept!
@@ -827,7 +991,12 @@ describe("catalogue hygiene, biography categorization, and series edition filter
       isAudioOrDramatizedForBooks({
         kind: "books",
         title: "The Way of Kings",
-        publishers: ["Orion Publishing Group, Limited", "Tor", "Graphic Audio, LLC.", "Tor Books"],
+        publishers: [
+          "Orion Publishing Group, Limited",
+          "Tor",
+          "Graphic Audio, LLC.",
+          "Tor Books",
+        ],
       }),
       false,
     );
@@ -854,7 +1023,9 @@ describe("catalogue hygiene, biography categorization, and series edition filter
                   key: "/works/OL26801003W",
                   title: "AC/DC - Back in Black - Wall Poster",
                   author_name: ["Ac/DC"],
-                  publisher: ["Aquarius Entertainment Merchandising, Incorporated"],
+                  publisher: [
+                    "Aquarius Entertainment Merchandising, Incorporated",
+                  ],
                 },
                 {
                   key: "/works/OL8352310W",
@@ -868,7 +1039,11 @@ describe("catalogue hygiene, biography categorization, and series edition filter
                   title: "AC/DC",
                   author_name: ["Mick Wall"],
                   publisher: ["Orion Publishing Group, Limited"],
-                  subject: ["AC/DC (Musical group)", "Rock musicians", "Biography"],
+                  subject: [
+                    "AC/DC (Musical group)",
+                    "Rock musicians",
+                    "Biography",
+                  ],
                   first_publish_year: 2012,
                   number_of_pages_median: 437,
                 },
@@ -877,7 +1052,11 @@ describe("catalogue hygiene, biography categorization, and series edition filter
                   title: "AC/DC",
                   author_name: ["Ethan Schlesinger"],
                   publisher: ["Mason Crest"],
-                  subject: ["AC/DC (Musical group)", "Rock musicians", "Juvenile literature"],
+                  subject: [
+                    "AC/DC (Musical group)",
+                    "Rock musicians",
+                    "Juvenile literature",
+                  ],
                   first_publish_year: 2008,
                 },
                 {
@@ -907,16 +1086,31 @@ describe("catalogue hygiene, biography categorization, and series edition filter
     assert.ok(!items.some((i) => i.id === "ol-OL8352310W"));
     for (const bio of items) {
       const genres = bio.fields.genres as string[];
-      assert.ok(genres.includes("Biography and memoir"), `expected biography genre on ${bio.id}: ${genres}`);
-      assert.ok(!genres.includes("Literary fiction"), `should not be literary fiction on ${bio.id}`);
-      assert.ok(!/literary fiction/i.test(bio.summary || ""), `bad summary on ${bio.id}: ${bio.summary}`);
+      assert.ok(
+        genres.includes("Biography and memoir"),
+        `expected biography genre on ${bio.id}: ${genres}`,
+      );
+      assert.ok(
+        !genres.includes("Literary fiction"),
+        `should not be literary fiction on ${bio.id}`,
+      );
+      assert.ok(
+        !/literary fiction/i.test(bio.summary || ""),
+        `bad summary on ${bio.id}: ${bio.summary}`,
+      );
     }
   });
 
-  it("enforces one canonical edition per work and per series slot across books and audiobooks", () => {
-    assert.equal(canonicalizeSeriesName("Stormlight Archive"), "The Stormlight Archive");
+  it("deduplicates prose works while preserving distinct complete audio editions", () => {
+    assert.equal(
+      canonicalizeSeriesName("Stormlight Archive"),
+      "The Stormlight Archive",
+    );
     assert.equal(canonicalizeSeriesName("Red Rising Saga"), "Red Rising");
-    assert.equal(canonicalWorkTitle("Red Rising (Part 1 of 2) (Dramatized Adaptation)"), "red rising");
+    assert.equal(
+      canonicalWorkTitle("Red Rising (Part 1 of 2) (Dramatized Adaptation)"),
+      "red rising",
+    );
 
     const bookEntries: NormalizedEntry[] = [
       {
@@ -1029,13 +1223,17 @@ describe("catalogue hygiene, biography categorization, and series edition filter
     ];
 
     const mergedAudio = mergeEntries(audioEntries);
-    assert.equal(mergedAudio.length, 1);
+    assert.equal(mergedAudio.length, 2);
     assert.equal(mergedAudio[0].sourceId, "aud-B00I2VWW5U");
     assert.equal(mergedAudio[0].series, "Red Rising");
   });
 
   it("reconciles stored junk and misclassified biographies on /changes revision upgrade", () => {
-    const mkItem = (id: string, title: string, extra: Partial<KindItem> = {}): KindItem => ({
+    const mkItem = (
+      id: string,
+      title: string,
+      extra: Partial<KindItem> = {},
+    ): KindItem => ({
       id,
       level: "book",
       title,
@@ -1051,13 +1249,18 @@ describe("catalogue hygiene, biography categorization, and series edition filter
         sourceId: id,
         title,
         authors: ["Test Author"],
+        language: "English",
         ...(extra.hints || {}),
       },
       ...extra,
     });
 
     installMockHost({
-      settings: { enable_openlibrary: false, enable_standard_ebooks: false, enable_gutenberg: false },
+      settings: {
+        enable_openlibrary: false,
+        enable_standard_ebooks: false,
+        enable_gutenberg: false,
+      },
       storedItems: {
         books: [
           mkItem("ol-OL26801003W", "AC/DC - Back in Black - Wall Poster", {
@@ -1067,14 +1270,18 @@ describe("catalogue hygiene, biography categorization, and series edition filter
               genres: ["Literary fiction"],
             },
           }),
-          mkItem("ol-OL37894320W", "The Stormlight Archive 1: The Way of Kings (1 of 5)", {
-            fields: {
-              authors: [{ name: "Brandon Sanderson", role: "Author" }],
-              publisher: "Graphic Audio LLC",
-              series: "The Stormlight Archive",
-              genres: ["Literary fiction"],
+          mkItem(
+            "ol-OL37894320W",
+            "The Stormlight Archive 1: The Way of Kings (1 of 5)",
+            {
+              fields: {
+                authors: [{ name: "Brandon Sanderson", role: "Author" }],
+                publisher: "Graphic Audio LLC",
+                series: "The Stormlight Archive",
+                genres: ["Literary fiction"],
+              },
             },
-          }),
+          ),
           mkItem("ol-OL5822028W", "AC/DC: hard rock band", {
             summary: "A literary fiction book by Heather Miller (2009).",
             fields: {
@@ -1098,14 +1305,22 @@ describe("catalogue hygiene, biography categorization, and series edition filter
       body: JSON.stringify({ cursor: "v2:1700000000", limit: 100 }),
     });
     assert.equal(resp.status, 200);
-    const page = resp.body as { upserts: KindItem[]; deletes: string[]; nextCursor: string; complete: boolean };
-    assert.ok(page.nextCursor.startsWith("v6:"));
+    const page = resp.body as {
+      upserts: KindItem[];
+      deletes: string[];
+      nextCursor: string;
+      complete: boolean;
+    };
+    assert.ok(page.nextCursor.startsWith("v7:"));
     assert.ok(page.deletes.includes("ol-OL26801003W"));
     assert.ok(page.deletes.includes("ol-OL37894320W"));
     assert.ok(!page.deletes.includes("ol-OL5822028W"));
     const repaired = page.upserts.find((u) => u.id === "ol-OL5822028W");
     assert.ok(repaired, "expected AC/DC biography to be repaired in upserts");
-    assert.deepEqual(repaired.fields.genres, ["Biography and memoir", "Non-fiction"]);
+    assert.deepEqual(repaired.fields.genres, [
+      "Biography and memoir",
+      "Non-fiction",
+    ]);
     assert.equal(repaired.summary, "A biography by Heather Miller (2009).");
   });
 
@@ -1203,7 +1418,9 @@ describe("catalogue hygiene, biography categorization, and series edition filter
       body: JSON.stringify({ item: sherlock, partIndex: 1 }),
     });
     assert.equal(resolvePart1.status, 200);
-    const sources = (resolvePart1.body as { sources: Array<Record<string, unknown>> }).sources;
+    const sources = (
+      resolvePart1.body as { sources: Array<Record<string, unknown>> }
+    ).sources;
     assert.equal(sources.length, 1);
     assert.equal(sources[0].label, "The Red-Headed League");
     assert.equal(sources[0].mime, "audio/mpeg");
@@ -1231,7 +1448,10 @@ describe("catalogue hygiene, biography categorization, and series edition filter
       curated: ["Free classics"],
       parts: hugeParts,
     });
-    assert.ok(JSON.stringify(hugeItem.hints).length <= 16_384, "hints must stay under 16 KiB");
+    assert.ok(
+      JSON.stringify(hugeItem.hints).length <= 16_384,
+      "hints must stay under 16 KiB",
+    );
     assert.equal(hugeItem.hints.parts?.length, 220);
     assert.equal(hugeItem.hints.parts?.[0]?.size, 4_800_000);
     assert.equal(hugeItem.hints.parts?.[0]?.durationSec, 600);
@@ -1248,7 +1468,10 @@ describe("catalogue hygiene, biography categorization, and series edition filter
       },
       httpHandler: (req) => {
         const url = req.url;
-        if (url.includes("openlibrary.org/search.json") && /Wind(%20|\+)and(%20|\+)Truth/i.test(url)) {
+        if (
+          url.includes("openlibrary.org/search.json") &&
+          /Wind(%20|\+)and(%20|\+)Truth/i.test(url)
+        ) {
           return {
             status: 200,
             body: JSON.stringify({
@@ -1280,7 +1503,10 @@ describe("catalogue hygiene, biography categorization, and series edition filter
             }),
           };
         }
-        if (url === "https://openlibrary.org/works/OL37577930W/editions.json?limit=35") {
+        if (
+          url ===
+          "https://openlibrary.org/works/OL37577930W/editions.json?limit=35"
+        ) {
           return {
             status: 200,
             body: JSON.stringify({
@@ -1319,7 +1545,10 @@ describe("catalogue hygiene, biography categorization, and series edition filter
             }),
           };
         }
-        if (url.includes("openlibrary.org/search.json") && /Rhythm(%20|\+)of(%20|\+)War/i.test(url)) {
+        if (
+          url.includes("openlibrary.org/search.json") &&
+          /Rhythm(%20|\+)of(%20|\+)War/i.test(url)
+        ) {
           return {
             status: 200,
             body: JSON.stringify({
@@ -1338,7 +1567,10 @@ describe("catalogue hygiene, biography categorization, and series edition filter
             }),
           };
         }
-        if (url === "https://openlibrary.org/works/OL20842226W/editions.json?limit=35") {
+        if (
+          url ===
+          "https://openlibrary.org/works/OL20842226W/editions.json?limit=35"
+        ) {
           return {
             status: 200,
             body: JSON.stringify({
@@ -1373,7 +1605,10 @@ describe("catalogue hygiene, biography categorization, and series edition filter
 
     const wat = items.find((i) => i.id === "ol-OL37577930W");
     assert.ok(wat, "expected Wind and Truth in catalog");
-    assert.equal(wat.art?.[0]?.url, "https://covers.openlibrary.org/b/id/14826186-L.jpg");
+    assert.equal(
+      wat.art?.[0]?.url,
+      "https://covers.openlibrary.org/b/id/14826186-L.jpg",
+    );
     assert.equal(wat.fields.publisher, "Doherty Associates, LLC, Tom");
     assert.equal(wat.fields.isbn, "9781250319180");
     assert.equal(wat.fields.series, "The Stormlight Archive");
@@ -1464,13 +1699,19 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
   });
 
   it("extracts series from hints and fields in extractTargetMeta", () => {
-    assert.equal(extractTargetMeta(wayOfKingsBook).series, "The Stormlight Archive");
+    assert.equal(
+      extractTargetMeta(wayOfKingsBook).series,
+      "The Stormlight Archive",
+    );
     const fieldsOnly: KindItem = {
       ...wayOfKingsBook,
       hints: { ...wayOfKingsBook.hints, series: undefined },
       fields: { ...wayOfKingsBook.fields, series: "The Stormlight Archive" },
     };
-    assert.equal(extractTargetMeta(fieldsOnly).series, "The Stormlight Archive");
+    assert.equal(
+      extractTargetMeta(fieldsOnly).series,
+      "The Stormlight Archive",
+    );
   });
 
   it("does not reject authors or narrators whose names match FOREIGN_RE (e.g. Tana French, Dawn French)", () => {
@@ -1478,26 +1719,42 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
       title: "Tana French - In the Woods (2007) Retail EPUB",
       size: 1_800_000,
     });
-    assert.equal(ok1.rejected, false, `unexpected reject: ${ok1.reasons.join("; ")}`);
+    assert.equal(
+      ok1.rejected,
+      false,
+      `unexpected reject: ${ok1.reasons.join("; ")}`,
+    );
     assert.ok(ok1.score >= 0.75, `expected high score, got ${ok1.score}`);
 
     const ok2 = scoreCandidate(tanaFrenchBook, {
       title: "French, Tana - In the Woods (2007) EPUB",
       size: 1_800_000,
     });
-    assert.equal(ok2.rejected, false, `unexpected reject: ${ok2.reasons.join("; ")}`);
+    assert.equal(
+      ok2.rejected,
+      false,
+      `unexpected reject: ${ok2.reasons.join("; ")}`,
+    );
 
     const ok3 = scoreCandidate(tanaFrenchBook, {
       title: "Tana.French.In.the.Woods.2007.EPUB",
       size: 1_800_000,
     });
-    assert.equal(ok3.rejected, false, `unexpected reject: ${ok3.reasons.join("; ")}`);
+    assert.equal(
+      ok3.rejected,
+      false,
+      `unexpected reject: ${ok3.reasons.join("; ")}`,
+    );
 
     const ok4 = scoreCandidate(tanaFrenchBook, {
       title: "In the Woods - French.epub",
       size: 1_800_000,
     });
-    assert.equal(ok4.rejected, false, `unexpected reject: ${ok4.reasons.join("; ")}`);
+    assert.equal(
+      ok4.rejected,
+      false,
+      `unexpected reject: ${ok4.reasons.join("; ")}`,
+    );
 
     // Foreign edition of a Tana French book is STILL rejected.
     const german = scoreCandidate(tanaFrenchBook, {
@@ -1505,21 +1762,27 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
       size: 1_800_000,
     });
     assert.equal(german.rejected, true);
-    assert.ok(german.reasons.some((r) => r.includes("other language (german)")));
+    assert.ok(
+      german.reasons.some((r) => r.includes("other language (german)")),
+    );
 
     const frenchEd = scoreCandidate(tanaFrenchBook, {
       title: "Tana French - In the Woods (French Edition) EPUB",
       size: 1_800_000,
     });
     assert.equal(frenchEd.rejected, true);
-    assert.ok(frenchEd.reasons.some((r) => r.includes("other language (french)")));
+    assert.ok(
+      frenchEd.reasons.some((r) => r.includes("other language (french)")),
+    );
 
     const francaisEd = scoreCandidate(tanaFrenchBook, {
       title: "Tana French - In the Woods [Français] EPUB",
       size: 1_800_000,
     });
     assert.equal(francaisEd.rejected, true);
-    assert.ok(francaisEd.reasons.some((r) => r.includes("other language (francais)")));
+    assert.ok(
+      francaisEd.reasons.some((r) => r.includes("other language (francais)")),
+    );
 
     // Narrator with surname matching FOREIGN_RE is also preserved.
     const narratedAudio = entryToKindItem({
@@ -1541,7 +1804,11 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
       title: "Test Author - In the Woods [Dawn French] Unabridged M4B",
       size: 280_000_000,
     });
-    assert.equal(okNarr.rejected, false, `unexpected reject: ${okNarr.reasons.join("; ")}`);
+    assert.equal(
+      okNarr.rejected,
+      false,
+      `unexpected reject: ${okNarr.reasons.join("; ")}`,
+    );
   });
 
   it("folds diacritics when rejecting foreign language releases and allows language words in target title", () => {
@@ -1583,7 +1850,9 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
       size: 1_500_000,
     });
     assert.equal(spanishCopy.rejected, true);
-    assert.ok(spanishCopy.reasons.some((r) => r.includes("other language (espanol)")));
+    assert.ok(
+      spanishCopy.reasons.some((r) => r.includes("other language (espanol)")),
+    );
 
     // Non-English target item does not reject matching-language releases.
     const spanishTarget: KindItem = {
@@ -1609,7 +1878,10 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
       !prideSub.reasons.some((r) => r.startsWith("different title")),
       `unexpected different-title penalty: ${prideSub.reasons.join("; ")}`,
     );
-    assert.ok(prideSub.score >= 0.75, `expected >= 0.75, got ${prideSub.score}`);
+    assert.ok(
+      prideSub.score >= 0.75,
+      `expected >= 0.75, got ${prideSub.score}`,
+    );
 
     // Pride and Prejudice and Zombies: NOT a subtitle -> must be penalized below 0.65.
     const zombies = scoreCandidate(prideBook, {
@@ -1617,14 +1889,20 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
       size: 1_400_000,
     });
     assert.ok(
-      zombies.reasons.some((r) => r.includes("different title (extra: zombies)")),
+      zombies.reasons.some((r) =>
+        r.includes("different title (extra: zombies)"),
+      ),
       `expected zombies penalty, got ${zombies.reasons.join("; ")}`,
     );
-    assert.ok(zombies.score < 0.65, `expected zombies score < 0.65, got ${zombies.score}`);
+    assert.ok(
+      zombies.score < 0.65,
+      `expected zombies score < 0.65, got ${zombies.score}`,
+    );
 
     // The Lord of the Rings (contains stopwords "the", "of", "the"): subtitle recognized with or without leading "The".
     const lotrSub = scoreCandidate(lotrBook, {
-      title: "J.R.R. Tolkien - The Lord of the Rings: One Volume Illustrated (EPUB)",
+      title:
+        "J.R.R. Tolkien - The Lord of the Rings: One Volume Illustrated (EPUB)",
       size: 4_500_000,
     });
     assert.ok(!lotrSub.reasons.some((r) => r.startsWith("different title")));
@@ -1641,7 +1919,11 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
       title: "J.R.R. Tolkien - The History of the Lord of the Rings (EPUB)",
       size: 4_500_000,
     });
-    assert.ok(lotrHistory.reasons.some((r) => r.includes("different title (extra: history)")));
+    assert.ok(
+      lotrHistory.reasons.some((r) =>
+        r.includes("different title (extra: history)"),
+      ),
+    );
     assert.ok(lotrHistory.score < 0.65);
 
     // Princess of Dune for Dune: penalized even when surname matches (Brian Herbert).
@@ -1649,12 +1931,20 @@ describe("1.0.6 ported matching rules (1.0.10 fixes)", () => {
       title: "Brian Herbert - Princess of Dune (2023) EPUB",
       size: 2_200_000,
     });
-    assert.ok(princess.reasons.some((r) => r.includes("different title (extra: princess)")));
-    assert.ok(princess.score < 0.65, `expected Princess of Dune < 0.65, got ${princess.score}`);
+    assert.ok(
+      princess.reasons.some((r) =>
+        r.includes("different title (extra: princess)"),
+      ),
+    );
+    assert.ok(
+      princess.score < 0.65,
+      `expected Princess of Dune < 0.65, got ${princess.score}`,
+    );
 
     // Series words in release title are allowed via target.series (extractTargetMeta bug fix).
     const withSeries = scoreCandidate(wayOfKingsBook, {
-      title: "Brandon Sanderson - The Stormlight Archive 01 The Way of Kings (2010) EPUB",
+      title:
+        "Brandon Sanderson - The Stormlight Archive 01 The Way of Kings (2010) EPUB",
       size: 3_500_000,
     });
     assert.ok(
@@ -1711,7 +2001,10 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
     etag: `etag-${id}`,
     fields: {
       authors: [{ name: opts.author ?? "Jane Austen", role: "Author" }],
-      narrators: (opts.narrators || []).map((name) => ({ name, role: "Narrator" })),
+      narrators: (opts.narrators || []).map((name) => ({
+        name,
+        role: "Narrator",
+      })),
       ...(opts.series ? { series: opts.series } : {}),
     },
     hints: {
@@ -1720,24 +2013,40 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
       sourceId: id,
       title,
       authors: [opts.author ?? "Jane Austen"],
+      language: "English",
       narrators: opts.narrators,
       ...(opts.series ? { series: opts.series } : {}),
       ...(opts.hasParts
-        ? { parts: [{ name: "Chapter 1", mime: "audio/mpeg", durationSec: 900, size: 7_200_000 }] }
+        ? {
+            parts: [
+              {
+                name: "Chapter 1",
+                mime: "audio/mpeg",
+                durationSec: 900,
+                size: 7_200_000,
+              },
+            ],
+          }
         : {}),
     },
   });
 
   it("strips recording variant suffixes in canonicalWorkTitle", () => {
-    assert.equal(canonicalWorkTitle("Pride and Prejudice (Version 2)"), "pride and prejudice");
-    assert.equal(canonicalWorkTitle("Frankenstein (Dramatic Reading)"), "frankenstein");
+    assert.equal(
+      canonicalWorkTitle("Pride and Prejudice (Version 2)"),
+      "pride and prejudice",
+    );
+    assert.equal(
+      canonicalWorkTitle("Frankenstein (Dramatic Reading)"),
+      "frankenstein",
+    );
     assert.equal(canonicalWorkTitle("Dune (Full Cast)"), "dune");
     assert.equal(canonicalWorkTitle("Dracula (Multi-Cast)"), "dracula");
     assert.equal(canonicalWorkTitle("Dracula (Multicast)"), "dracula");
     assert.equal(canonicalWorkTitle("The Hobbit (Solo Reading)"), "hobbit");
   });
 
-  it("keeps a stored audiobook with playable parts over a fresh metadata-only duplicate and merges narrators", () => {
+  it("keeps stored audio and a different metadata edition without mixing narrators", () => {
     const storedWithParts = mkAudio("lv-100", "Pride and Prejudice", {
       narrators: ["Karen Savage"],
       hasParts: true,
@@ -1766,22 +2075,22 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
       },
     });
 
-    const res = reconcileStoredCatalog("audiobooks", [freshMetadataOnly], defaultSettings);
-    assert.ok(!res.deletes.includes("lv-100"), "stored copy with parts must not be deleted");
-    assert.ok(res.suppressedFreshIds.includes("aud-100"), "metadata-only fresh copy must be suppressed");
-    assert.ok(res.deletes.includes("aud-100"), "already-stored metadata-only copy should be deleted");
-
-    const updated = res.extraUpserts.find((u) => u.id === "lv-100");
-    assert.ok(updated, "stored keeper should be upserted with merged narrators");
-    assert.deepEqual(
-      (updated.fields.narrators as Array<{ name: string }>).map((n) => n.name),
-      ["Karen Savage", "Rosamund Pike"],
+    const res = reconcileStoredCatalog(
+      "audiobooks",
+      [freshMetadataOnly],
+      defaultSettings,
     );
-    assert.deepEqual(updated.hints.narrators, ["Karen Savage", "Rosamund Pike"]);
-    assert.notEqual(updated.etag, "etag-lv-100");
+    assert.ok(
+      !res.deletes.includes("lv-100"),
+      "stored copy with parts must not be deleted",
+    );
+    assert.deepEqual(res.suppressedFreshIds, []);
+    assert.ok(!res.deletes.includes("aud-100"));
+    assert.deepEqual(storedWithParts.hints.narrators, ["Karen Savage"]);
+    assert.deepEqual(freshMetadataOnly.hints.narrators, ["Rosamund Pike"]);
   });
 
-  it("preserves merged narrators when the winning keeper is fresh and caps narrators at 8", () => {
+  it("preserves different recordings and their respective narrators", () => {
     const freshKeeper = mkAudio("lv-200", "Frankenstein", {
       author: "Mary Shelley",
       narrators: ["Cori Samuel"],
@@ -1794,7 +2103,13 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
     });
     const storedDup2 = mkAudio("lv-202", "Frankenstein (Dramatic Reading)", {
       author: "Mary Shelley",
-      narrators: ["Narrator 6", "Narrator 7", "Narrator 8", "Narrator 9", "Narrator 10"],
+      narrators: [
+        "Narrator 6",
+        "Narrator 7",
+        "Narrator 8",
+        "Narrator 9",
+        "Narrator 10",
+      ],
       hasParts: true,
     });
 
@@ -1804,29 +2119,35 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
           storedDup1,
           storedDup2,
           mkAudio("lv-a", "Dracula", { author: "Bram Stoker", hasParts: true }),
-          mkAudio("lv-b", "Moby Dick", { author: "Herman Melville", hasParts: true }),
-          mkAudio("lv-c", "Treasure Island", { author: "Robert Louis Stevenson", hasParts: true }),
-          mkAudio("lv-d", "Jane Eyre", { author: "Charlotte Bronte", hasParts: true }),
-          mkAudio("lv-e", "Wuthering Heights", { author: "Emily Bronte", hasParts: true }),
+          mkAudio("lv-b", "Moby Dick", {
+            author: "Herman Melville",
+            hasParts: true,
+          }),
+          mkAudio("lv-c", "Treasure Island", {
+            author: "Robert Louis Stevenson",
+            hasParts: true,
+          }),
+          mkAudio("lv-d", "Jane Eyre", {
+            author: "Charlotte Bronte",
+            hasParts: true,
+          }),
+          mkAudio("lv-e", "Wuthering Heights", {
+            author: "Emily Bronte",
+            hasParts: true,
+          }),
         ],
       },
     });
 
-    const res = reconcileStoredCatalog("audiobooks", [freshKeeper], defaultSettings);
-    assert.ok(res.deletes.includes("lv-201"));
-    assert.ok(res.deletes.includes("lv-202"));
-    assert.ok(!res.deletes.includes("lv-200"));
-
-    const updatedFresh = res.extraUpserts.find((u) => u.id === "lv-200");
-    assert.ok(updatedFresh, "fresh keeper with merged narrators must be included in extraUpserts");
-    const narratorNames = (updatedFresh.fields.narrators as Array<{ name: string }>).map(
-      (n) => n.name,
+    const res = reconcileStoredCatalog(
+      "audiobooks",
+      [freshKeeper],
+      defaultSettings,
     );
-    assert.equal(narratorNames.length, 8);
-    assert.equal(narratorNames[0], "Cori Samuel");
-    assert.equal(narratorNames[1], "Thomas Copeland");
-    assert.deepEqual(updatedFresh.hints.narrators, narratorNames);
-    assert.notEqual(updatedFresh.etag, "etag-lv-200");
+    assert.deepEqual(res.deletes, []);
+    assert.deepEqual(res.suppressedFreshIds, []);
+    assert.deepEqual(freshKeeper.hints.narrators, ["Cori Samuel"]);
+    assert.equal(storedDup1.hints.narrators?.[0], "Thomas Copeland");
   });
 
   it("does not collapse multi-part split titles (Vol. 1 / Vol. 2, Part 1 / Part 2)", () => {
@@ -1861,7 +2182,7 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
     assert.deepEqual(res.deletes, []);
   });
 
-  it("applies fresh keeper merged narrators and suppresses defeated fresh duplicates across /changes pagination", () => {
+  it("preserves distinct editions across /changes pagination", () => {
     const freshKeeper = mkAudio("lv-500", "Frankenstein", {
       author: "Mary Shelley",
       narrators: ["Cori Samuel"],
@@ -1896,26 +2217,35 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
           storedDup,
           storedWithParts,
           mkAudio("lv-x1", "Emma", { author: "Jane Austen", hasParts: true }),
-          mkAudio("lv-x2", "Dracula", { author: "Bram Stoker", hasParts: true }),
-          mkAudio("lv-x3", "Moby Dick", { author: "Herman Melville", hasParts: true }),
+          mkAudio("lv-x2", "Dracula", {
+            author: "Bram Stoker",
+            hasParts: true,
+          }),
+          mkAudio("lv-x3", "Moby Dick", {
+            author: "Herman Melville",
+            hasParts: true,
+          }),
         ],
       },
     });
 
     // Seed catalog cache so buildCatalogItems returns our controlled fresh items on every page.
-    // Use an expired v6 cursor (>3h old) so /changes runs reconciliation + multi-page pagination
+    // Use an expired v7 cursor (>3h old) so /changes runs reconciliation + multi-page pagination
     // without clearing the seeded cache.
     const cacheKey = "cat3:audiobooks:en:standard:hc0:10100";
     state.kv.set(
       `c:${cacheKey}`,
-      JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600, v: [freshKeeper, freshDefeated] }),
+      JSON.stringify({
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        v: [freshKeeper, freshDefeated],
+      }),
     );
 
     // Page with limit=1 to force multi-page sync:<ts>:<offset> pagination.
     const p1 = handle({
       method: "POST",
       path: "/ether/v1/kinds/audiobooks/changes",
-      body: JSON.stringify({ cursor: "v6:1700000000", limit: 1 }),
+      body: JSON.stringify({ cursor: "v7:1700000000", limit: 1 }),
     });
     assert.equal(p1.status, 200);
     const b1 = p1.body as {
@@ -1926,7 +2256,7 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
     };
     assert.equal(b1.complete, false);
     assert.ok(b1.nextCursor.startsWith("sync:"));
-    assert.ok(b1.deletes.includes("lv-501"));
+    assert.ok(!b1.deletes.includes("lv-501"));
 
     const p2 = handle({
       method: "POST",
@@ -1934,20 +2264,28 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
       body: JSON.stringify({ cursor: b1.nextCursor, limit: 1 }),
     });
     assert.equal(p2.status, 200);
-    const b2 = p2.body as { upserts: KindItem[]; nextCursor: string; complete: boolean };
+    const b2 = p2.body as {
+      upserts: KindItem[];
+      nextCursor: string;
+      complete: boolean;
+    };
     assert.equal(b2.complete, true);
-    assert.ok(b2.nextCursor.startsWith("v6:"));
+    assert.ok(b2.nextCursor.startsWith("v7:"));
 
     const allUpserted = [...b1.upserts, ...b2.upserts];
     const ids = allUpserted.map((u) => u.id);
-    assert.deepEqual(ids, ["lv-500", "lv-600"]);
+    assert.deepEqual(ids, ["lv-500", "aud-600"]);
     assert.deepEqual(
-      (allUpserted[0].fields.narrators as Array<{ name: string }>).map((n) => n.name),
-      ["Cori Samuel", "Thomas Copeland"],
+      (allUpserted[0].fields.narrators as Array<{ name: string }>).map(
+        (n) => n.name,
+      ),
+      ["Cori Samuel"],
     );
     assert.deepEqual(
-      (allUpserted[1].fields.narrators as Array<{ name: string }>).map((n) => n.name),
-      ["Karen Savage", "Rosamund Pike"],
+      (allUpserted[1].fields.narrators as Array<{ name: string }>).map(
+        (n) => n.name,
+      ),
+      ["Rosamund Pike"],
     );
   });
 });
@@ -1955,76 +2293,657 @@ describe("1.0.6 audiobook duplicate collapse & canonicalWorkTitle (1.0.8 fixes)"
 // French catalogs and matching must not borrow a different spoken edition.
 import { readSettings } from "../src/cache.ts";
 import { acceptsLanguage } from "../src/text.ts";
-import { fetchAudibleByAsin, searchAudible, fetchAudibleCatalog } from "../src/providers/audible.ts";
+import {
+  fetchAudibleByAsin,
+  searchAudible,
+  fetchAudibleCatalog,
+} from "../src/providers/audible.ts";
 import { searchLibriVox } from "../src/providers/librivox.ts";
 import { shouldDeleteStoredKindItem } from "../src/hygiene.ts";
 import { readFileSync } from "node:fs";
 
 describe("French audiobook editions", () => {
   const product = (asin: string, language?: string) => ({
-    asin, title: "Le Messie de Dune", language,
-    authors: [{ name: "Frank Herbert" }], narrators: [{ name: "Lecteur Exemple" }],
-    runtime_length_min: 600, format_type: "unabridged", release_date: "2020-01-01",
+    asin,
+    title: "Le Messie de Dune",
+    language,
+    authors: [{ name: "Frank Herbert" }],
+    narrators: [{ name: "Lecteur Exemple" }],
+    runtime_length_min: 600,
+    format_type: "unabridged",
+    release_date: "2020-01-01",
     product_images: { "500": "https://m.media-amazon.com/images/example.jpg" },
   });
   it("uses Audible France, filters unknown/foreign languages and isolates detail cache", () => {
     const urls: string[] = [];
-    const host = installMockHost({ settings: { language: "fr" }, httpHandler: req => {
-      urls.push(req.url);
-      const p = product("B012345678", req.url.includes("audible.fr") ? "french" : "english");
-      return { status: 200, body: JSON.stringify(req.url.includes("/B012345678") ? { product: p } : {
-        products: [p, product("B012345679", "english"), product("B012345670")],
-      }) };
-    } });
+    const host = installMockHost({
+      settings: { language: "fr" },
+      httpHandler: (req) => {
+        urls.push(req.url);
+        const p = product(
+          "B012345678",
+          req.url.includes("audible.fr") ? "french" : "english",
+        );
+        return {
+          status: 200,
+          body: JSON.stringify(
+            req.url.includes("/B012345678")
+              ? { product: p }
+              : {
+                  products: [
+                    p,
+                    product("B012345679", "english"),
+                    product("B012345670"),
+                  ],
+                },
+          ),
+        };
+      },
+    });
     assert.equal(readSettings().language, "fr");
     const french = searchAudible("Dune", readSettings());
     assert.equal(french.length, 1);
     assert.equal(french[0].language, "French");
-    assert.equal(fetchAudibleByAsin("B012345678", readSettings())?.language, "French");
+    assert.equal(
+      fetchAudibleByAsin("B012345678", readSettings())?.language,
+      "French",
+    );
     host.settings.language = "en";
-    assert.equal(fetchAudibleByAsin("B012345678", readSettings())?.language, "English");
-    assert.ok(urls.some(u => u.startsWith("https://api.audible.fr/")));
-    assert.ok(urls.some(u => u.startsWith("https://api.audible.com/")));
+    assert.equal(
+      fetchAudibleByAsin("B012345678", readSettings())?.language,
+      "English",
+    );
+    assert.ok(urls.some((u) => u.startsWith("https://api.audible.fr/")));
+    assert.ok(urls.some((u) => u.startsWith("https://api.audible.com/")));
   });
   it("does not reuse US category IDs for French discovery and asks LibriVox for French", () => {
     const urls: string[] = [];
-    installMockHost({ settings: { language: "fr" }, httpHandler: req => {
-      urls.push(req.url);
-      return { status: 200, body: JSON.stringify({ products: [], books: [] }) };
-    } });
+    installMockHost({
+      settings: { language: "fr" },
+      httpHandler: (req) => {
+        urls.push(req.url);
+        return {
+          status: 200,
+          body: JSON.stringify({ products: [], books: [] }),
+        };
+      },
+    });
     fetchAudibleCatalog(readSettings());
     searchAudible("", readSettings(), { genre: "Science fiction" });
     searchLibriVox("Dune", readSettings());
-    assert.ok(urls.filter(u => u.includes("audible")).every(u => u.includes("audible.fr") && !u.includes("category_id=")));
-    assert.ok(urls.some(u => u.includes("librivox") && u.includes("language=French")));
+    assert.ok(
+      urls
+        .filter((u) => u.includes("audible"))
+        .every((u) => u.includes("audible.fr") && !u.includes("category_id=")),
+    );
+    assert.ok(
+      urls.some((u) => u.includes("librivox") && u.includes("language=French")),
+    );
   });
   it("requires French evidence in releases, including ones carrying the right ASIN", () => {
     installMockHost();
     const entry = {
-      kind: "audiobooks" as const, source: "audible" as const, sourceId: "aud-B012345678",
-      title: "Le Messie de Dune", authors: [{ name: "Frank Herbert", role: "Author" }],
-      genres: ["Science fiction"], curated: [], language: "French", asin: "B012345678",
-      durationSec: 36000, format: "m4b", unabridged: true,
+      kind: "audiobooks" as const,
+      source: "audible" as const,
+      sourceId: "aud-B012345678",
+      title: "Le Messie de Dune",
+      authors: [{ name: "Frank Herbert", role: "Author" }],
+      genres: ["Science fiction"],
+      curated: [],
+      language: "French",
+      asin: "B012345678",
+      durationSec: 36000,
+      format: "m4b",
+      unabridged: true,
     };
     const item = entryToKindItem(entry);
     for (const tag of ["FR", "FRENCH", "VFF", "français"]) {
-      assert.equal(scoreCandidate(item, { title: `Frank.Herbert.Le.Messie.de.Dune.${tag}.M4B`, size: 400_000_000 }).rejected, false, tag);
+      assert.equal(
+        scoreCandidate(item, {
+          title: `Frank.Herbert.Le.Messie.de.Dune.${tag}.M4B`,
+          size: 400_000_000,
+        }).rejected,
+        false,
+        tag,
+      );
     }
     for (const tag of ["", "ENGLISH", "FR.ENGLISH"]) {
-      assert.equal(scoreCandidate(item, { title: `Frank Herbert Le Messie de Dune B012345678 ${tag} M4B`, size: 400_000_000 }).rejected, true, tag);
+      assert.equal(
+        scoreCandidate(item, {
+          title: `Frank Herbert Le Messie de Dune B012345678 ${tag} M4B`,
+          size: 400_000_000,
+        }).rejected,
+        true,
+        tag,
+      );
     }
-    assert.equal(mergeEntries([entry, { ...entry, sourceId: "english", language: "English" }, { ...entry, sourceId: "unknown", language: undefined }], "fr").length, 1);
+    assert.equal(
+      mergeEntries(
+        [
+          entry,
+          { ...entry, sourceId: "english", language: "English" },
+          { ...entry, sourceId: "unknown", language: undefined },
+        ],
+        "fr",
+      ).length,
+      1,
+    );
     assert.equal(shouldDeleteStoredKindItem("audiobooks", item, "fr"), false);
-    assert.equal(shouldDeleteStoredKindItem("audiobooks", entryToKindItem({ ...entry, language: "English" }), "fr"), true);
+    assert.equal(
+      shouldDeleteStoredKindItem(
+        "audiobooks",
+        entryToKindItem({ ...entry, language: "English" }),
+        "fr",
+      ),
+      true,
+    );
     assert.equal(acceptsLanguage("fr-CA", "fr"), true);
     assert.equal(acceptsLanguage(undefined, "fr"), false);
     assert.equal(isAbridgedReleaseName("Dune version abrégée FR"), true);
   });
   it("translates every declared string and declares the French catalog permission", () => {
-    const en = JSON.parse(readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"));
-    const fr = JSON.parse(readFileSync(new URL("../i18n/fr.json", import.meta.url), "utf8"));
+    const en = JSON.parse(
+      readFileSync(new URL("../i18n/en.json", import.meta.url), "utf8"),
+    );
+    const fr = JSON.parse(
+      readFileSync(new URL("../i18n/fr.json", import.meta.url), "utf8"),
+    );
     assert.deepEqual(Object.keys(fr).sort(), Object.keys(en).sort());
-    const man = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
+    const man = JSON.parse(
+      readFileSync(new URL("../manifest.json", import.meta.url), "utf8"),
+    );
     assert.ok(man.ether.permissions.network.includes("api.audible.fr"));
   });
+});
+
+describe("Littérature Audio public API", () => {
+  it("preserves playlist order and refuses incomplete books", async () => {
+    installMockHost();
+    const { mapLitteraturePost } =
+      await import("../src/providers/litteratureaudio.ts");
+    const post = {
+      id: 12,
+      title: { rendered: "Le Livre" },
+      meta: { items: ["2:Deux", "1:Un"] },
+    };
+    const tracks = [1, 2].map((id) => ({
+      id,
+      title: { rendered: `Part ${id}` },
+      meta: { stream: `https://www.litteratureaudio.com/mp3/${id}.mp3` },
+    }));
+    const entry = mapLitteraturePost(post, tracks)!;
+    assert.deepEqual(entry.partUrls, [
+      tracks[1].meta.stream,
+      tracks[0].meta.stream,
+    ]);
+    assert.equal(entry.language, "French");
+    assert.equal(mapLitteraturePost(post, tracks.slice(0, 1)), null);
+    assert.equal(
+      mapLitteraturePost(post, [
+        ...tracks.slice(0, 1),
+        {
+          ...tracks[1],
+          meta: { stream: "https://untrusted.example/audio.mp3" },
+        },
+      ]),
+      null,
+    );
+  });
+  it("makes no network requests when disabled or in English-only mode", async () => {
+    const host = installMockHost({
+      httpHandler: () => {
+        throw new Error("unexpected network");
+      },
+    });
+    const { readSettings } = await import("../src/cache.ts");
+    const { fetchLitteratureAudio } =
+      await import("../src/providers/litteratureaudio.ts");
+    assert.deepEqual(fetchLitteratureAudio(readSettings()), []);
+    host.settings = { enable_litteratureaudio: true, language: "en" };
+    assert.deepEqual(fetchLitteratureAudio(readSettings()), []);
+  });
+  it("fetches, caches and resolves French chapters using the host transport", () => {
+    let calls = 0;
+    installMockHost({
+      settings: {
+        enable_litteratureaudio: true,
+        language: "fr",
+        enable_openlibrary: false,
+        enable_librivox: false,
+        enable_audible_metadata: false,
+        enable_standard_ebooks: false,
+      },
+      httpHandler: (req) => {
+        calls++;
+        if (req.url.includes("/posts?"))
+          return {
+            status: 200,
+            body: JSON.stringify([
+              {
+                id: 12,
+                title: { rendered: "Voyage" },
+                meta: { items: ["1:Chapitre"] },
+                _embedded: {
+                  "wp:term": [[{ taxonomy: "auteur", name: "Jules Verne" }]],
+                },
+              },
+            ]),
+          };
+        return {
+          status: 200,
+          body: JSON.stringify([
+            {
+              id: 1,
+              title: { rendered: "Chapitre" },
+              meta: {
+                stream: "https://www.litteratureaudio.com/mp3/chapitre.mp3",
+              },
+            },
+          ]),
+        };
+      },
+    });
+    const req = {
+      method: "POST",
+      path: "/ether/v1/kinds/audiobooks/search",
+      body: JSON.stringify({ query: "Voyage" }),
+    };
+    const result = handle(req).body as { items: KindItem[] };
+    assert.equal(result.items.length, 1);
+    assert.equal(result.items[0].hints.source, "litteratureaudio");
+    handle(req);
+    assert.equal(calls, 2);
+    const resolved = handle({
+      method: "POST",
+      path: "/ether/v1/kinds/audiobooks/resolve",
+      body: JSON.stringify({ item: result.items[0], partIndex: 0 }),
+    }).body as { sources: Array<{ url: string }> };
+    assert.equal(
+      resolved.sources[0].url,
+      "https://www.litteratureaudio.com/mp3/chapitre.mp3",
+    );
+  });
+});
+
+describe("recording identity and Internet Archive", () => {
+  it("never folds different languages, narrators or recording IDs into a work", async () => {
+    installMockHost();
+    const base: NormalizedEntry = {
+      kind: "audiobooks",
+      source: "librivox",
+      sourceId: "lv-1",
+      title: "A book",
+      authors: [{ name: "Author" }],
+      narrators: [{ name: "A" }],
+      language: "French",
+      genres: [],
+      curated: [],
+    };
+    assert.equal(mergeEntries([base, base], "any").length, 1);
+    assert.equal(
+      mergeEntries([base, { ...base, language: "English" }], "any").length,
+      2,
+    );
+    assert.equal(
+      mergeEntries([base, { ...base, narrators: [{ name: "B" }] }], "any")
+        .length,
+      2,
+    );
+    assert.equal(
+      mergeEntries([base, { ...base, sourceId: "lv-2" }], "any").length,
+      2,
+    );
+  });
+  it("rejects restricted archives and selects one ordered MP3 encoding", async () => {
+    installMockHost();
+    const { mapArchiveItem } = await import("../src/providers/archive.ts");
+    const data = {
+      metadata: {
+        title: "Fables",
+        collection: ["librivoxaudio"],
+        language: "fre",
+      },
+      files: [
+        { name: "02.mp3", format: "VBR MP3" },
+        { name: "01.mp3", format: "VBR MP3" },
+        { name: "01_original.mp3", format: "MP3" },
+      ],
+    };
+    const result = mapArchiveItem("fables", data, {
+      ...readSettings(),
+      language: "fr",
+    })!;
+    assert.equal(result.parts?.length, 2);
+    assert.match(result.partUrls![0], /01.mp3$/);
+    assert.equal(
+      mapArchiveItem("fables", { ...data, is_dark: true }, readSettings()),
+      null,
+    );
+    assert.equal(
+      mapArchiveItem(
+        "fables",
+        { ...data, metadata: { ...data.metadata, collection: ["other"] } },
+        readSettings(),
+      ),
+      null,
+    );
+    assert.equal(
+      mapArchiveItem("fables", data, { ...readSettings(), language: "en" }),
+      null,
+    );
+  });
+  it("reports a failed enabled source even if another source succeeds", async () => {
+    installMockHost({
+      settings: {
+        enable_litteratureaudio: true,
+        enable_librivox: false,
+        enable_standard_ebooks: false,
+        enable_audible_metadata: false,
+      },
+      httpHandler: (req) => ({
+        status: req.url.includes("litteratureaudio") ? 503 : 200,
+        body: "{}",
+      }),
+    });
+    const result = handle({ method: "POST", path: "/ether/test" });
+    assert.equal(result.status, 502);
+  });
+});
+
+describe("optional audiobook addon protocol", () => {
+  it("loads Vox-style catalog/meta and keeps credentials out of item snapshots", async () => {
+    const host = installMockHost({
+      settings: {
+        enable_audiobook_addon: true,
+        audiobook_addon_url: "https://addon.example/manifest.json",
+        language: "fr",
+      },
+      secrets: { audiobook_addon_token: "unit-test-token" },
+      httpHandler: (req) => {
+        assert.equal(req.headers?.Authorization, "Bearer unit-test-token");
+        if (req.url.endsWith("manifest.json"))
+          return {
+            status: 200,
+            body: JSON.stringify({
+              id: "test",
+              catalogs: [
+                { id: "all", type: "audiobook", extra: [{ name: "search" }] },
+              ],
+            }),
+          };
+        if (req.url.includes("/catalog/"))
+          return {
+            status: 200,
+            body: JSON.stringify({ metas: [{ id: "a/b", name: "Livre" }] }),
+          };
+        assert.match(req.url, /a%2Fb.json$/);
+        return {
+          status: 200,
+          body: JSON.stringify({
+            meta: {
+              id: "a/b",
+              name: "Livre",
+              author: "Auteur",
+              language: "fr",
+              chapters: [
+                {
+                  title: "Partie",
+                  url: "https://cdn.example/book.m4b",
+                  duration: 30,
+                },
+              ],
+            },
+          }),
+        };
+      },
+    });
+    const { fetchAddon, addonMediaHeaders } =
+      await import("../src/providers/addon.ts");
+    const result = fetchAddon(readSettings(), "Le livre");
+    assert.equal(result.length, 1);
+    assert.equal(result[0].parts?.[0].mime, "audio/mp4");
+    assert.ok(!JSON.stringify(result).includes("unit-test-token"));
+    assert.ok(![...host.kv.values()].join("").includes("unit-test-token"));
+    assert.deepEqual(
+      addonMediaHeaders("https://cdn.example/book.m4b", readSettings()),
+      {},
+    );
+    assert.deepEqual(
+      addonMediaHeaders("https://addon.example.evil/book.mp3", readSettings()),
+      {},
+    );
+    assert.equal(
+      addonMediaHeaders("https://addon.example/book.mp3", readSettings())
+        .Authorization,
+      "Bearer unit-test-token",
+    );
+  });
+  it("ignores non-audiobook catalogues and unsafe chapter URLs", async () => {
+    installMockHost();
+    const { mapAddonMeta, fetchAddon } =
+      await import("../src/providers/addon.ts");
+    assert.deepEqual(fetchAddon(readSettings()), []);
+    assert.equal(
+      mapAddonMeta(
+        {
+          id: "a",
+          name: "A",
+          language: "fr",
+          chapters: [{ url: "file:///etc/passwd" }],
+        },
+        { ...readSettings(), language: "fr" },
+      ),
+      null,
+    );
+  });
+});
+
+describe("provider manifest contract", () => {
+  it("declares every source emitted by audiobook providers", () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL("../manifest.json", import.meta.url), "utf8"),
+    );
+    const audio = manifest.ether.contributes.mediaKinds.find(
+      (k: { key: string }) => k.key === "audiobooks",
+    );
+    const allowed = audio.fields.find(
+      (f: { key: string }) => f.key === "source",
+    ).enum;
+    for (const source of ["litteratureaudio", "archive", "addon"] as const) {
+      const item = entryToKindItem({
+        kind: "audiobooks",
+        source,
+        sourceId: `${source}-1`,
+        title: "Book",
+        authors: [],
+        genres: [],
+        curated: [],
+      });
+      assert.ok(allowed.includes(item.fields.source));
+      assert.equal(item.fields.language, "Unknown");
+      assert.equal(item.fields.unabridged, undefined);
+    }
+  });
+});
+
+import { safeHttpsUrl } from "../src/text.ts";
+import {
+  mapAudiobookshelf,
+  absMediaHeaders,
+  fetchAudiobookshelf,
+} from "../src/providers/audiobookshelf.ts";
+import {
+  parseAudioRSS,
+  fetchAudioRSS,
+  radioFranceFeed,
+} from "../src/providers/rssaudio.ts";
+describe("private library and official RSS sources", () => {
+  it("keeps ABS track order and never stores or forwards credentials to another origin", () => {
+    const host = installMockHost({
+      settings: {
+        enable_audiobookshelf: true,
+        audiobookshelf_url: "https://abs.example",
+        audiobookshelf_library: "books",
+        language: "fr",
+      },
+      secrets: { audiobookshelf_token: "private-token" },
+    });
+    const settings = readSettings();
+    const item = {
+      id: "one",
+      mediaType: "book",
+      media: {
+        metadata: {
+          title: "Livre",
+          language: "fr",
+          authors: [{ name: "Auteur" }],
+        },
+        tracks: [
+          {
+            index: 2,
+            title: "Deux",
+            contentUrl: "/s/item/one/2.mp3",
+            mimeType: "audio/mpeg",
+            duration: 30,
+          },
+          {
+            index: 1,
+            title: "Un",
+            contentUrl: "/s/item/one/1.mp3",
+            mimeType: "audio/mpeg",
+            duration: 10,
+          },
+        ],
+      },
+    };
+    const entry = mapAudiobookshelf(item, settings)!;
+    assert.deepEqual(
+      entry.parts?.map((p) => p.name),
+      ["Un", "Deux"],
+    );
+    assert.equal(
+      absMediaHeaders(entry.partUrls![0], settings).Authorization,
+      "Bearer private-token",
+    );
+    assert.deepEqual(
+      absMediaHeaders("https://abs.example.evil/s/item/one/1.mp3", settings),
+      {},
+    );
+    assert.ok(!JSON.stringify([...host.kv]).includes("private-token"));
+    assert.equal(
+      mapAudiobookshelf(
+        {
+          ...item,
+          media: {
+            ...item.media,
+            tracks: [
+              {
+                contentUrl: "/s/item/one/../two/file.mp3",
+                mimeType: "audio/mpeg",
+              },
+            ],
+          },
+        },
+        settings,
+      ),
+      null,
+    );
+    assert.equal(
+      mapAudiobookshelf({ ...item, isMissing: true }, settings),
+      null,
+    );
+    assert.deepEqual(
+      fetchAudiobookshelf({ ...settings, enableAudiobookshelf: false }),
+      [],
+    );
+  });
+  it("accepts publisher enclosures, rejects entities and foreign media, and keeps episodes separate", () => {
+    installMockHost();
+    const settings = { ...readSettings(), language: "fr" as const };
+    const xml =
+      '<rss><channel><language>fr</language><item><guid>1</guid><title><![CDATA[Texte &amp; voix]]></title><itunes:duration>1:02</itunes:duration><enclosure url="https://proxycast.radiofrance.fr/1.m4a" type="audio/x-m4a"/></item><item><guid>2</guid><title>Suite</title><enclosure url="https://proxycast.radiofrance.fr/2.mp3" type="audio/mpeg"/></item></channel></rss>';
+    const result = parseAudioRSS(xml, "radiofrance", settings);
+    assert.equal(result.length, 2);
+    assert.equal(result[0].title, "Texte & voix");
+    assert.equal(result[0].durationSec, 62);
+    assert.notEqual(result[0].sourceId, result[1].sourceId);
+    assert.deepEqual(
+      parseAudioRSS(
+        xml.replaceAll("proxycast.radiofrance.fr", "evil.example"),
+        "radiofrance",
+        settings,
+      ),
+      [],
+    );
+    assert.deepEqual(
+      parseAudioRSS(
+        '<!DOCTYPE rss SYSTEM "file:///etc/passwd">' + xml,
+        "radiofrance",
+        settings,
+      ),
+      [],
+    );
+    assert.deepEqual(
+      parseAudioRSS(xml, "radiofrance", { ...settings, language: "en" }),
+      [],
+    );
+    assert.equal(
+      radioFranceFeed({
+        ...settings,
+        radioFranceFeed: "https://evil.example/rss",
+      }),
+      "",
+    );
+    assert.deepEqual(fetchAudioRSS("audiocite", settings), []);
+  });
+  it("requires known languages in both strict modes and rejects credential-bearing URLs", () => {
+    assert.equal(acceptsLanguage(undefined, "en"), false);
+    assert.equal(acceptsLanguage("French", "en"), false);
+    assert.equal(acceptsLanguage("eng", "en"), true);
+    assert.equal(acceptsLanguage(undefined, "any"), true);
+    assert.equal(
+      safeHttpsUrl("https://secret@host.example/file.mp3"),
+      undefined,
+    );
+    assert.equal(
+      safeHttpsUrl("https://host.example\\@evil.example/file.mp3"),
+      undefined,
+    );
+    const entry: NormalizedEntry = {
+      kind: "audiobooks",
+      source: "audible",
+      sourceId: "x",
+      title: "Book",
+      authors: [],
+      genres: [],
+      curated: [],
+      language: "English",
+    };
+    assert.equal(
+      entryToKindItem(entry).fields.availability,
+      "Indexer required",
+    );
+    assert.equal(
+      entryToKindItem({ ...entry, partUrls: ["https://a.example/one.mp3"] })
+        .fields.availability,
+      "Direct audio",
+    );
+  });
+});
+
+import {buildCatalogItems,prioritizeAudio} from '../src/curated.ts';
+it('orders French before English without dropping editions and honors direct-only catalogues',()=>{
+ const host=installMockHost({settings:{language:'fr-first',enable_openlibrary:false,enable_standard_ebooks:false,enable_audible_metadata:false,enable_librivox:false,enable_audiobook_addon:true,audiobook_addon_url:'https://addon.example'},httpHandler:req=>({status:200,body:JSON.stringify(req.url.endsWith('manifest.json')?{id:'sample',catalogs:[{id:'books',type:'audiobook'}]}:{metas:[{id:'en',name:'English',language:'en',chapters:[{url:'https://audio.example/en.mp3'}]},{id:'fr',name:'Français',language:'fr',chapters:[{url:'https://audio.example/fr.mp3'}]}]})})});
+ const settings=readSettings();
+ const items=buildCatalogItems('audiobooks',settings);
+ assert.deepEqual(items.map(i=>i.fields.language),['French','English']);
+ assert.equal(buildCatalogItems('audiobooks',{...settings,playableOnly:true}).length,2);
+ const entries:NormalizedEntry[]= [{kind:'audiobooks',source:'archive',sourceId:'a',title:'A',authors:[],genres:[],curated:[]},{kind:'audiobooks',source:'litteratureaudio',sourceId:'b',title:'B',authors:[],genres:[],curated:[]}];
+ assert.equal(prioritizeAudio(entries,{...settings,sourcePriority:'litteratureaudio,archive'})[0].source,'litteratureaudio');
+});
+it('keeps form keys at the same flat paths read by the plugin',()=>{
+ const schema=JSON.parse(readFileSync(new URL('../settings.schema.json',import.meta.url),'utf8'));
+ assert.ok(schema.fields.every(f=>f.kind!=='group'));
+ assert.ok(schema.fields.some(f=>f.key==='enable_archive'));
+ assert.ok(schema.fields.some(f=>f.key==='audiobook_categories'&&f.default==='3030'));
 });

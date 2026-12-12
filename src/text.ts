@@ -114,7 +114,9 @@ export function slugify(input: string, maxLen = 48): string {
 // External IDs must satisfy ^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$ (no ':' or '/').
 export function stableExternalId(prefix: string, rawKey: string): string {
   const p = prefix.replace(/[^A-Za-z0-9_-]/g, "") || "item";
-  const cleaned = rawKey.replace(/[^A-Za-z0-9._~-]/g, "-").replace(/^-+|-+$/g, "");
+  const cleaned = rawKey
+    .replace(/[^A-Za-z0-9._~-]/g, "-")
+    .replace(/^-+|-+$/g, "");
   const candidate = `${p}-${cleaned}`;
   if (cleaned && candidate.length <= 120 && /^[A-Za-z0-9]/.test(candidate)) {
     return candidate;
@@ -129,14 +131,16 @@ export function safeHttpsUrl(raw: unknown): string | undefined {
   if (!s) return undefined;
   if (s.startsWith("//")) s = "https:" + s;
   if (s.startsWith("http://")) s = "https://" + s.slice(7);
-  if (!s.startsWith("https://")) return undefined;
+  if (!/^https:\/\/[^/@?#\\]+(?:[/?#]|$)/.test(s)) return undefined;
   if (/[\s<>"]/.test(s)) return undefined;
   return s;
 }
 
 export function normalizeIsbn(raw: unknown): string | undefined {
   if (typeof raw !== "string" && typeof raw !== "number") return undefined;
-  const cleaned = String(raw).toUpperCase().replace(/[^0-9X]/g, "");
+  const cleaned = String(raw)
+    .toUpperCase()
+    .replace(/[^0-9X]/g, "");
   if (cleaned.length === 13 && /^\d{13}$/.test(cleaned)) return cleaned;
   if (cleaned.length === 10 && /^\d{9}[0-9X]$/.test(cleaned)) return cleaned;
   return undefined;
@@ -192,7 +196,9 @@ export function clampSummary(raw: unknown, maxLen = 1400): string | undefined {
   if (cleaned.length <= maxLen) return cleaned;
   const cut = cleaned.slice(0, maxLen - 3);
   const lastSpace = cut.lastIndexOf(" ");
-  return (lastSpace > maxLen * 0.6 ? cut.slice(0, lastSpace) : cut).trim() + "...";
+  return (
+    (lastSpace > maxLen * 0.6 ? cut.slice(0, lastSpace) : cut).trim() + "..."
+  );
 }
 
 export function deriveSortTitle(title: string): string {
@@ -201,10 +207,15 @@ export function deriveSortTitle(title: string): string {
   return m ? `${m[2]}, ${m[1]}` : trimmed;
 }
 
-export function parseSeriesPosition(raw: unknown): { index?: number; display?: string } {
+export function parseSeriesPosition(raw: unknown): {
+  index?: number;
+  display?: string;
+} {
   if (raw == null) return {};
   if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
-    const display = Number.isInteger(raw) ? String(raw) : String(Math.round(raw * 100) / 100);
+    const display = Number.isInteger(raw)
+      ? String(raw)
+      : String(Math.round(raw * 100) / 100);
     return { index: Math.floor(raw), display };
   }
   const s = String(raw).trim();
@@ -221,7 +232,9 @@ export function parseSeriesPosition(raw: unknown): { index?: number; display?: s
   return { index: Math.floor(num), display };
 }
 
-export function durationLengthBucket(durationSec?: number): LengthBucket | undefined {
+export function durationLengthBucket(
+  durationSec?: number,
+): LengthBucket | undefined {
   if (!durationSec || durationSec <= 0) return undefined;
   const hours = durationSec / 3600;
   if (hours < 6) return "Under 6 hours";
@@ -258,8 +271,16 @@ export function extractYear(raw: unknown): number | undefined {
   return undefined;
 }
 
-export function normalizeRating(raw: unknown, scale: 5 | 10 = 5): number | undefined {
-  const num = typeof raw === "string" ? parseFloat(raw) : typeof raw === "number" ? raw : NaN;
+export function normalizeRating(
+  raw: unknown,
+  scale: 5 | 10 = 5,
+): number | undefined {
+  const num =
+    typeof raw === "string"
+      ? parseFloat(raw)
+      : typeof raw === "number"
+        ? raw
+        : NaN;
   if (!Number.isFinite(num) || num <= 0) return undefined;
   const onTen = scale === 5 ? num * 2 : num;
   const clamped = Math.max(0.1, Math.min(10, onTen));
@@ -308,29 +329,80 @@ export function normalizeLanguage(raw: unknown): string | undefined {
     rus: "Russian",
     russian: "Russian",
   };
-  return map[s] ?? (s.length <= 24 ? s.charAt(0).toUpperCase() + s.slice(1) : undefined);
+  return (
+    map[s] ??
+    (s.length <= 24 ? s.charAt(0).toUpperCase() + s.slice(1) : undefined)
+  );
 }
 
 const GENRE_RULES: Array<{ match: RegExp; canonical: string }> = [
-  { match: /\b(sci[- ]?fi|science fiction|cyberpunk|space opera|dystopi|time travel)\b/i, canonical: "Science fiction" },
-  { match: /\b(fantasy|epic fantasy|urban fantasy|high fantasy|sword and sorcery|magic|litrpg)\b/i, canonical: "Fantasy" },
-  { match: /\b(mystery|thriller|suspense|detective|crime fiction|noir|espionage|spy)\b/i, canonical: "Mystery and thriller" },
-  { match: /\b(horror|gothic|supernatural|ghost|vampire|lovecraft)\b/i, canonical: "Horror" },
-  { match: /\b(biography|biographies|autobiography|autobiographies|memoir|memoirs|personal narratives|rock musicians|musicians|singers|composers|musical group|rock groups?|rock bands?|hard rock band)\b/i, canonical: "Biography and memoir" },
+  {
+    match:
+      /\b(sci[- ]?fi|science fiction|cyberpunk|space opera|dystopi|time travel)\b/i,
+    canonical: "Science fiction",
+  },
+  {
+    match:
+      /\b(fantasy|epic fantasy|urban fantasy|high fantasy|sword and sorcery|magic|litrpg)\b/i,
+    canonical: "Fantasy",
+  },
+  {
+    match:
+      /\b(mystery|thriller|suspense|detective|crime fiction|noir|espionage|spy)\b/i,
+    canonical: "Mystery and thriller",
+  },
+  {
+    match: /\b(horror|gothic|supernatural|ghost|vampire|lovecraft)\b/i,
+    canonical: "Horror",
+  },
+  {
+    match:
+      /\b(biography|biographies|autobiography|autobiographies|memoir|memoirs|personal narratives|rock musicians|musicians|singers|composers|musical group|rock groups?|rock bands?|hard rock band)\b/i,
+    canonical: "Biography and memoir",
+  },
   { match: /\b(historical fiction)\b/i, canonical: "Historical fiction" },
-  { match: /\b(history|world war|civil war|ancient history|military history)\b/i, canonical: "History" },
-  { match: /\b(literary fiction|contemporary fiction|general fiction|short stories)\b/i, canonical: "Literary fiction" },
+  {
+    match:
+      /\b(history|world war|civil war|ancient history|military history)\b/i,
+    canonical: "History",
+  },
+  {
+    match:
+      /\b(literary fiction|contemporary fiction|general fiction|short stories)\b/i,
+    canonical: "Literary fiction",
+  },
   { match: /\b(romance|love stories)\b/i, canonical: "Romance" },
-  { match: /\b(young adult|teen|ya fiction|coming of age)\b/i, canonical: "Young adult" },
+  {
+    match: /\b(young adult|teen|ya fiction|coming of age)\b/i,
+    canonical: "Young adult",
+  },
   { match: /\b(classics?|classic literature)\b/i, canonical: "Classics" },
   { match: /\b(true crime)\b/i, canonical: "True crime" },
   { match: /\b(philosophy|ethics|stoicism)\b/i, canonical: "Philosophy" },
-  { match: /\b(science|physics|astronomy|biology|mathematics|nature|technology|computer|engineering|electricity|electronics|electric circuits?|microgrids?)\b/i, canonical: "Science" },
-  { match: /\b(business|economics|finance|leadership|management|investing)\b/i, canonical: "Business" },
-  { match: /\b(self[- ]help|personal development|psychology|productivity|health|wellness)\b/i, canonical: "Self-help" },
+  {
+    match:
+      /\b(science|physics|astronomy|biology|mathematics|nature|technology|computer|engineering|electricity|electronics|electric circuits?|microgrids?)\b/i,
+    canonical: "Science",
+  },
+  {
+    match: /\b(business|economics|finance|leadership|management|investing)\b/i,
+    canonical: "Business",
+  },
+  {
+    match:
+      /\b(self[- ]help|personal development|psychology|productivity|health|wellness)\b/i,
+    canonical: "Self-help",
+  },
   { match: /\b(poetry|poems)\b/i, canonical: "Poetry" },
-  { match: /\b(comics?|graphic novel|manga)\b/i, canonical: "Comics and graphic novels" },
-  { match: /\b(non[- ]?fiction|essays|journalism|politics|geopolitics|sociology|travel|history and criticism|rock music|popular music|encyclopedias|photo\s*book)\b/i, canonical: "Non-fiction" },
+  {
+    match: /\b(comics?|graphic novel|manga)\b/i,
+    canonical: "Comics and graphic novels",
+  },
+  {
+    match:
+      /\b(non[- ]?fiction|essays|journalism|politics|geopolitics|sociology|travel|history and criticism|rock music|popular music|encyclopedias|photo\s*book)\b/i,
+    canonical: "Non-fiction",
+  },
 ];
 
 export const FICTION_GENRES = new Set([
@@ -384,7 +456,8 @@ export function canonicalizeGenres(rawList: string[], maxGenres = 6): string[] {
   }
   // If clearly fiction/classics/poetry, drop accidental "Non-fiction" or "Biography and memoir"
   const hasFiction = out.some((g) => FICTION_GENRES.has(g));
-  const hasSpeculative = out.includes("Science fiction") || out.includes("Fantasy");
+  const hasSpeculative =
+    out.includes("Science fiction") || out.includes("Fantasy");
   if (hasFiction) {
     return out.filter(
       (g) =>
@@ -396,7 +469,9 @@ export function canonicalizeGenres(rawList: string[], maxGenres = 6): string[] {
   return out;
 }
 
-export function encodeQuery(params: Record<string, string | number | boolean | undefined>): string {
+export function encodeQuery(
+  params: Record<string, string | number | boolean | undefined>,
+): string {
   const parts: string[] = [];
   for (const key of Object.keys(params)) {
     const val = params[key];
@@ -421,10 +496,10 @@ export function dedupeStrings(values: string[], max = 20): string[] {
   return out;
 }
 
-// French mode requires a positively identified edition; unknown is not French.
+// Strict language modes require a positively identified edition.
 export function acceptsLanguage(raw: unknown, language: string): boolean {
   const actual = normalizeLanguage(raw);
   if (language === "fr") return actual === "French";
-  if (language === "en") return !actual || actual === "English";
+  if (language === "en") return actual === "English";
   return true;
 }
